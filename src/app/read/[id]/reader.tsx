@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import type { LookupResult } from "@/lib/cedict";
 import { getParticleNote } from "@/lib/particles";
+import { toneOf } from "@/lib/pinyin-tone";
 import type { ParagraphReadingAnalysis, ReadingSegment } from "@/lib/reader-analysis";
 
 export interface ReaderSegment {
@@ -62,18 +63,6 @@ const PREFS_KEY = "rc-prefs";
 
 const CJK_RE = /[\u3400-\u9FFF\uF900-\uFAFF]/;
 
-const TONE_MARKS: Record<string, number> = {};
-for (const [i, vowels] of [
-  ["ā", "á", "ǎ", "à"],
-  ["ē", "é", "ě", "è"],
-  ["ī", "í", "ǐ", "ì"],
-  ["ō", "ó", "ǒ", "ò"],
-  ["ū", "ú", "ǔ", "ù"],
-  ["ǖ", "ǘ", "ǚ", "ǜ"],
-].entries()) {
-  for (const v of vowels) TONE_MARKS[v] = i + 1;
-}
-
 const TONE_CLASSES = [
   "",
   "text-rose-500 dark:text-rose-400",
@@ -81,14 +70,6 @@ const TONE_CLASSES = [
   "text-blue-500 dark:text-blue-400",
   "text-purple-500 dark:text-purple-400",
 ];
-
-function toneOf(syllable: string): number {
-  for (const ch of syllable) {
-    const t = TONE_MARKS[ch];
-    if (t) return t;
-  }
-  return 0;
-}
 
 const TONE_PATHS = ["", "M2 3 H26", "M2 12 L26 2", "M2 3 Q9 14 15 10 Q21 6 26 2", "M2 2 L26 12"];
 
