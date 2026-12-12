@@ -46,7 +46,7 @@ export default function SettingsPage() {
       if (!res.ok) throw new Error(data.error ?? `HTTP ${res.status}`);
       setView(data);
       setApiKey("");
-      setMessage("Saved ✓");
+      setMessage("Settings saved");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to save");
     } finally {
@@ -71,74 +71,95 @@ export default function SettingsPage() {
   }
 
   return (
-    <main className="max-w-2xl w-full mx-auto px-4 py-8">
-      <h1 className="text-lg font-semibold mb-1">设置 Settings</h1>
-      <p className="text-sm text-zinc-500 dark:text-zinc-400 mb-6">
-        Configure any OpenAI-compatible API for contextual reading analysis
-        (OpenAI, DeepSeek, BytePlus Ark, Ollama, …). Your key is stored locally
-        and never leaves this machine except to call the provider.
-      </p>
+    <main className="timmy-main timmy-shell max-w-2xl space-y-6">
+      <div>
+        <h1 className="font-display text-2xl sm:text-3xl font-normal tracking-tight">
+          Settings
+        </h1>
+        <p className="text-sm mt-1" style={{ color: "var(--fg-2)" }}>
+          Configure any OpenAI-compatible API for contextual reading analysis (OpenAI, DeepSeek, BytePlus Ark, Ollama). Your key is stored locally and never leaves this machine except to call the provider.
+        </p>
+      </div>
 
-      <form onSubmit={save} className="space-y-5 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-5">
-        <div>
-          <label className="block text-sm font-medium mb-1.5">API Base URL</label>
+      <form onSubmit={save} className="timmy-card space-y-5">
+        <div className="grid gap-1.5">
+          <label htmlFor="settings-base-url" className="text-sm font-medium" style={{ color: "var(--fg-0)" }}>
+            API Base URL
+          </label>
           <input
+            id="settings-base-url"
             type="url"
             value={baseUrl}
             onChange={(e) => setBaseUrl(e.target.value)}
             placeholder="https://api.openai.com/v1"
-            className="w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-2 text-sm font-mono outline-none focus:border-zinc-500 dark:focus:border-zinc-400"
+            className="timmy-input text-sm"
           />
         </div>
 
-        <div>
-          <label className="block text-sm font-medium mb-1.5">Model</label>
+        <div className="grid gap-1.5">
+          <label htmlFor="settings-model" className="text-sm font-medium" style={{ color: "var(--fg-0)" }}>
+            Model
+          </label>
           <input
+            id="settings-model"
             type="text"
             value={model}
             onChange={(e) => setModel(e.target.value)}
             placeholder="gpt-4o-mini"
-            className="w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-2 text-sm font-mono outline-none focus:border-zinc-500 dark:focus:border-zinc-400"
+            className="timmy-input text-sm"
           />
         </div>
 
-        <div>
-          <label className="block text-sm font-medium mb-1.5">API Key</label>
+        <div className="grid gap-1.5">
+          <label htmlFor="settings-api-key" className="text-sm font-medium" style={{ color: "var(--fg-0)" }}>
+            API Key
+          </label>
           <input
+            id="settings-api-key"
             type="password"
             value={apiKey}
             onChange={(e) => setApiKey(e.target.value)}
             placeholder={
-              view?.hasKey ? `Saved ${view.keyPreview} — leave blank to keep` : "sk-…"
+              view?.hasKey ? `Saved ${view.keyPreview}, leave blank to keep` : "sk-..."
             }
-            className="w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-2 text-sm font-mono outline-none focus:border-zinc-500 dark:focus:border-zinc-400"
+            className="timmy-input text-sm"
           />
           {view?.hasKey && (
-            <button
-              type="button"
-              onClick={clearKey}
-              disabled={busy}
-              className="mt-2 text-xs text-zinc-500 hover:text-red-600 dark:hover:text-red-400 disabled:opacity-50"
-            >
-              Remove saved key
-            </button>
+            <div className="pt-1">
+              <button
+                type="button"
+                onClick={clearKey}
+                disabled={busy}
+                className="timmy-btn timmy-btn-ghost timmy-btn-sm"
+                style={{ color: "var(--status-err)" }}
+              >
+                Remove saved key
+              </button>
+            </div>
           )}
         </div>
 
         {message && (
-          <p className="text-sm text-emerald-600 dark:text-emerald-400">{message}</p>
+          <p role="status" className="timmy-alert flex items-center gap-2">
+            <span className="timmy-status-dot" style={{ backgroundColor: "var(--status-ok)" }} />
+            <span>{message}</span>
+          </p>
         )}
         {error && (
-          <p className="text-sm text-red-600 dark:text-red-400">{error}</p>
+          <p role="alert" className="timmy-alert-err">
+            {error}
+          </p>
         )}
 
-        <button
-          type="submit"
-          disabled={busy}
-          className="rounded-lg bg-zinc-900 hover:bg-zinc-700 disabled:opacity-50 dark:bg-white dark:hover:bg-zinc-200 dark:text-zinc-900 px-4 py-2 text-sm font-medium transition-colors"
-        >
-          {busy ? "Saving…" : "Save settings"}
-        </button>
+        <div className="pt-1">
+          <button
+            type="submit"
+            disabled={busy}
+            className="timmy-btn timmy-btn-primary"
+          >
+            {busy ? "Saving…" : "Save settings"}
+          </button>
+        </div>
       </form>
     </main>
   );

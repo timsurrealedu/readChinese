@@ -57,101 +57,124 @@ export default function ReviewSession({ cards }: { cards: ReviewCard[] }) {
 
   if (done) {
     return (
-      <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-5 py-10 text-center space-y-3">
-        <p className="font-hanzi text-4xl">完成！</p>
-        <div className="flex justify-center gap-6 text-sm">
-          <span className="text-emerald-600 dark:text-emerald-400">
-            记住了 remembered: {goodCount}
+      <div className="timmy-card text-center py-10 space-y-4">
+        <p className="font-display text-3xl font-normal">Session complete</p>
+        <div className="flex flex-wrap justify-center gap-3 text-sm">
+          <span className="timmy-status-pill">
+            <span className="timmy-status-dot" style={{ backgroundColor: "var(--status-ok)" }} />
+            <span className="tabular-nums">Remembered: {goodCount}</span>
           </span>
-          <span className="text-amber-600 dark:text-amber-400">
-            再来一次 again: {againCount}
+          <span className="timmy-status-pill">
+            <span className="timmy-status-dot" style={{ backgroundColor: "var(--status-warn)" }} />
+            <span className="tabular-nums">Missed: {againCount}</span>
           </span>
         </div>
-        <p className="text-xs text-zinc-400 dark:text-zinc-500">
-          “again” words come back in 1 hour · “good” words move up the Leitner
-          ladder (1d → 3d → 7d → 16d → 35d)
+        <p className="text-xs max-w-md mx-auto" style={{ color: "var(--fg-2)" }}>
+          Words you miss return in 1 hour. Remembered words are spaced out over 1, 3, 7, 16, and 35 days.
         </p>
-        <Link
-          href="/"
-          className="inline-block mt-2 rounded-lg bg-zinc-900 hover:bg-zinc-700 dark:bg-white dark:hover:bg-zinc-200 dark:text-zinc-900 px-4 py-2 text-sm font-medium transition-colors"
-        >
-          Back to dashboard 总览
-        </Link>
+        <div className="pt-2">
+          <Link href="/" className="timmy-btn timmy-btn-primary">
+            Back to Home
+          </Link>
+        </div>
       </div>
     );
   }
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between text-xs text-zinc-500 dark:text-zinc-400">
+      <div className="flex items-center justify-between text-xs tabular-nums" style={{ color: "var(--fg-2)" }}>
         <span>
-          card {idx + 1} / {total}
+          Card {idx + 1} of {total}
         </span>
         <span>
-          ✓ {goodCount} · ↺ {againCount}
+          {goodCount} remembered, {againCount} again
         </span>
       </div>
-      <div className="h-1.5 rounded-full bg-zinc-200/70 dark:bg-zinc-800 overflow-hidden">
+
+      <div className="timmy-progress-track h-2">
         <div
-          className="h-full bg-emerald-500 transition-all"
+          className="timmy-progress-fill"
           style={{ width: `${(idx / total) * 100}%` }}
         />
       </div>
 
-      <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-5 py-8 text-center min-h-56 flex flex-col items-center justify-center gap-4">
+      <div className="timmy-card text-center min-h-64 py-8 px-6 flex flex-col items-center justify-center gap-4">
         {!revealed ? (
           <>
             <div className="font-hanzi text-5xl font-semibold">{card.word}</div>
             {card.sentence && (
-              <div className="font-hanzi text-sm text-zinc-500 dark:text-zinc-400 max-w-sm">
+              <div className="font-hanzi text-sm max-w-sm" style={{ color: "var(--fg-2)" }}>
                 {card.sentence}
               </div>
             )}
             <button
+              type="button"
               onClick={() => void reveal()}
-              className="mt-2 rounded-lg bg-zinc-900 hover:bg-zinc-700 dark:bg-white dark:hover:bg-zinc-200 dark:text-zinc-900 px-5 py-2 text-sm font-medium transition-colors"
+              className="timmy-btn timmy-btn-primary mt-2"
             >
-              显示答案 Show answer
+              Show answer
             </button>
           </>
         ) : (
           <>
             <div className="font-hanzi text-4xl font-semibold">{card.word}</div>
             {card.pinyin && (
-              <div className="text-lg text-sky-600 dark:text-sky-400">{card.pinyin}</div>
+              <div className="text-lg font-medium" style={{ color: "var(--accent)" }}>
+                {card.pinyin}
+              </div>
             )}
             {loadingDefs && (
-              <p className="text-xs text-zinc-400">loading definition…</p>
+              <p className="text-xs" style={{ color: "var(--fg-2)" }}>
+                Loading definition…
+              </p>
             )}
             {defs && defs.length > 0 && (
-              <ul className="text-sm text-left space-y-1 max-w-sm">
+              <ul className="text-sm text-left space-y-1.5 max-w-sm w-full">
                 {defs.map((d, i) => (
-                  <li key={i} className="leading-relaxed">
-                    · {d}
+                  <li
+                    key={i}
+                    className="leading-relaxed py-1"
+                    style={{
+                      borderBottom: i < defs.length - 1 ? "1px solid var(--border-subtle)" : "none",
+                      color: "var(--fg-1)",
+                    }}
+                  >
+                    {d}
                   </li>
                 ))}
               </ul>
             )}
             {!loadingDefs && (!defs || defs.length === 0) && (
-              <p className="text-xs text-zinc-400">no dictionary entry found</p>
+              <p className="text-xs" style={{ color: "var(--fg-2)" }}>
+                No dictionary entry found.
+              </p>
             )}
             {card.sentence && (
-              <div className="font-hanzi text-sm text-zinc-500 dark:text-zinc-400 max-w-sm border-t border-zinc-100 dark:border-zinc-800 pt-3">
+              <div
+                className="font-hanzi text-sm max-w-sm pt-3 w-full"
+                style={{
+                  color: "var(--fg-2)",
+                  borderTop: "1px solid var(--border-subtle)",
+                }}
+              >
                 {card.sentence}
               </div>
             )}
-            <div className="grid grid-cols-2 gap-3 w-full max-w-xs mt-2">
+            <div className="grid grid-cols-2 gap-3 w-full max-w-xs pt-2">
               <button
-                onClick={() => grade(false)}
-                className="rounded-lg border border-amber-400 text-amber-700 hover:bg-amber-50 dark:text-amber-400 dark:border-amber-500/40 dark:hover:bg-amber-500/10 px-4 py-2 text-sm font-medium transition-colors"
+                type="button"
+                onClick={() => void grade(false)}
+                className="timmy-btn timmy-btn-secondary"
               >
-                忘了 Again
+                Forgot
               </button>
               <button
-                onClick={() => grade(true)}
-                className="rounded-lg border border-emerald-500 text-emerald-700 hover:bg-emerald-50 dark:text-emerald-400 dark:border-emerald-500/40 dark:hover:bg-emerald-500/10 px-4 py-2 text-sm font-medium transition-colors"
+                type="button"
+                onClick={() => void grade(true)}
+                className="timmy-btn timmy-btn-primary"
               >
-                记住了 Good
+                Got it
               </button>
             </div>
           </>

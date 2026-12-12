@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
-import { asc, eq } from "drizzle-orm";
+import { asc, desc, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { charProgress, texts, textSegments } from "@/lib/schema";
 import Reader, { type ReaderSegment } from "./reader";
@@ -39,6 +39,18 @@ export default async function ReadPage({
     .all()
     .map((r) => r.char);
 
+  const orderedTexts = db
+    .select({ id: texts.id, title: texts.title })
+    .from(texts)
+    .orderBy(desc(texts.createdAt), desc(texts.id))
+    .all();
+
+  const currentIdx = orderedTexts.findIndex((t) => t.id === textId);
+  const nextText =
+    currentIdx >= 0 && currentIdx + 1 < orderedTexts.length
+      ? orderedTexts[currentIdx + 1]
+      : null;
+
   return (
     <Reader
       id={text.id}
@@ -47,6 +59,7 @@ export default async function ReadPage({
       hanziCount={text.hanziCount}
       segments={segments}
       knownChars={knownChars}
+      nextText={nextText}
     />
   );
 }

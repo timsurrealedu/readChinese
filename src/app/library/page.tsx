@@ -7,16 +7,13 @@ import { gradeAllTexts } from "@/lib/grade";
 import AddTextForm from "./add-text-form";
 import DeleteTextButton from "./delete-text-button";
 
-export const metadata = { title: "书库 Library" };
+export const metadata = { title: "Library" };
 
-function badgeStyle(pct: number): string {
-  if (pct === 0)
-    return "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400";
-  if (pct <= 10)
-    return "bg-sky-100 text-sky-700 dark:bg-sky-500/15 dark:text-sky-400";
-  if (pct <= 25)
-    return "bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400";
-  return "bg-red-100 text-red-700 dark:bg-red-500/15 dark:text-red-400";
+function difficultyDotColor(pct: number): string {
+  if (pct === 0) return "var(--status-ok)";
+  if (pct <= 10) return "var(--accent)";
+  if (pct <= 25) return "var(--status-warn)";
+  return "var(--status-err)";
 }
 
 export default async function LibraryPage() {
@@ -36,59 +33,78 @@ export default async function LibraryPage() {
   const grades = new Map(gradeAllTexts().map((g) => [g.id, g.grade]));
 
   return (
-    <main className="max-w-3xl w-full mx-auto px-4 py-8 space-y-10">
-      <section>
-        <h1 className="text-lg font-semibold mb-1">添加文本 Add text</h1>
-        <p className="text-sm text-zinc-500 dark:text-zinc-400 mb-4">
-          Paste any Chinese text. It gets segmented, and pinyin is added under
-          every word in the reader.
-        </p>
-        <AddTextForm />
+    <main className="timmy-main timmy-shell max-w-4xl space-y-10">
+      <section className="space-y-4">
+        <div>
+          <h1 className="font-display text-2xl sm:text-3xl font-normal tracking-tight">
+            Add Chinese text
+          </h1>
+          <p className="text-sm mt-1" style={{ color: "var(--fg-2)" }}>
+            Paste any Mandarin story, article, or dialogue. Words are split automatically with pinyin and tap-to-translate.
+          </p>
+        </div>
+        <div className="timmy-card">
+          <AddTextForm />
+        </div>
       </section>
 
-      <section>
-        <h2 className="text-lg font-semibold mb-3">
-          我的书库 My texts{" "}
-          <span className="text-sm font-normal text-zinc-500">
-            ({rows.length})
+      <section className="space-y-3">
+        <div className="flex items-baseline justify-between gap-2">
+          <h2 className="font-display text-xl font-normal tracking-tight">
+            Your library
+          </h2>
+          <span className="text-xs tabular-nums" style={{ color: "var(--fg-2)" }}>
+            {rows.length} {rows.length === 1 ? "text" : "texts"}
           </span>
-        </h2>
+        </div>
+
         {rows.length === 0 ? (
-          <p className="text-sm text-zinc-500 dark:text-zinc-400">
-            No texts yet — paste one above, or run{" "}
-            <code className="font-mono text-xs bg-zinc-200/60 dark:bg-zinc-800 rounded px-1 py-0.5">
-              npm run db:seed
-            </code>{" "}
-            for starter texts.
-          </p>
+          <div className="timmy-empty-well space-y-2">
+            <p className="text-sm" style={{ color: "var(--fg-1)" }}>
+              No texts yet. Paste one above, or run{" "}
+              <code
+                className="text-xs rounded px-1.5 py-0.5"
+                style={{ backgroundColor: "var(--bg-well)", fontFamily: "var(--font-mono)" }}
+              >
+                npm run db:seed
+              </code>{" "}
+              for starter texts.
+            </p>
+          </div>
         ) : (
-          <ul className="divide-y divide-zinc-200 dark:divide-zinc-800 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden">
+          <ul className="timmy-list-card">
             {rows.map((t) => {
               const grade = grades.get(t.id);
               const pctNew = grade?.pctUnknown ?? 0;
               return (
                 <li
                   key={t.id}
-                  className="flex items-center gap-3 px-4 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-800/50"
+                  className="timmy-list-row timmy-list-row-interactive flex items-center gap-3 px-4 sm:px-5 py-3.5"
                 >
                   <Link href={`/read/${t.id}`} className="flex-1 min-w-0 group">
-                    <span className="font-hanzi block truncate font-medium group-hover:underline underline-offset-4">
+                    <span className="font-hanzi block truncate text-base font-medium group-hover:underline underline-offset-4">
                       {t.title}
                     </span>
-                    <span className="block text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
-                      {t.hanziCount} characters ·{" "}
-                      {new Date(t.createdAt).toLocaleDateString()}
+                    <span
+                      className="block text-xs mt-0.5 tabular-nums"
+                      style={{ color: "var(--fg-2)" }}
+                    >
+                      {t.hanziCount} characters, {new Date(t.createdAt).toLocaleDateString()}
                     </span>
                   </Link>
                   {grade && (
                     <span
                       title={`${grade.unknownChars.length} unfamiliar of ${grade.distinctHanzi} distinct chars`}
-                      className={`shrink-0 text-xs rounded-full px-2 py-1 font-medium ${badgeStyle(pctNew)}`}
+                      className="timmy-status-pill shrink-0"
                     >
-                      {pctNew}% new
+                      <span
+                        className="timmy-status-dot"
+                        style={{ backgroundColor: difficultyDotColor(pctNew) }}
+                      />
+                      <span>{pctNew === 0 ? "Ready to read" : `${pctNew}% new words`}</span>
                     </span>
                   )}
-                  <DeleteTextButton id={t.id} />
+                  <DeleteTextButton id={t.id} title={t.title} />
                 </li>
               );
             })}

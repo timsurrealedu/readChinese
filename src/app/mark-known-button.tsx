@@ -29,16 +29,56 @@ export default function MarkKnownButton({
 
   return (
     <button
+      type="button"
       onClick={toggle}
       disabled={busy}
       title={known ? "Mark as not known" : "I know this character"}
-      className={`shrink-0 text-xs rounded-full border px-2 py-0.5 transition-colors disabled:opacity-50 ${
+      aria-label={known ? `Mark ${char} as not known` : `Mark ${char} as known`}
+      className="shrink-0 inline-flex items-center justify-center w-8 h-8 rounded-full text-xs font-semibold transition-all disabled:opacity-45 cursor-pointer active:scale-95"
+      style={
         known
-          ? "border-emerald-400 bg-emerald-50 text-emerald-700 dark:border-emerald-500/40 dark:bg-emerald-500/10 dark:text-emerald-400"
-          : "border-zinc-300 text-zinc-500 hover:border-emerald-400 hover:text-emerald-600 dark:border-zinc-700 dark:text-zinc-400"
-      }`}
+          ? {
+              backgroundColor: "var(--accent)",
+              color: "var(--accent-ink)",
+              border: "1px solid transparent",
+            }
+          : {
+              backgroundColor: "var(--glass-well)",
+              color: "var(--fg-1)",
+              border: "1px solid var(--border-control)",
+            }
+      }
     >
-      {known ? "✓" : "+"}
+      {known ? (
+        <svg
+          width="14"
+          height="14"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.75"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M6.75 12.25l3.5 3.5 7-7.5" />
+        </svg>
+      ) : (
+        <svg
+          width="14"
+          height="14"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.75"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M12 6.5v11" />
+          <path d="M6.5 12h11" />
+        </svg>
+      )}
     </button>
   );
 }

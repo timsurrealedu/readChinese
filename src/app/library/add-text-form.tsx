@@ -53,36 +53,69 @@ export default function AddTextForm() {
   }
 
   return (
-    <form onSubmit={submit} className="space-y-3">
-      <div>
+    <form onSubmit={submit} className="space-y-4">
+      <div className="grid gap-1.5">
+        <label htmlFor="text-title" className="text-sm font-medium" style={{ color: "var(--fg-0)" }}>
+          Title <span className="font-normal" style={{ color: "var(--fg-2)" }}>(optional)</span>
+        </label>
         <input
+          id="text-title"
           type="text"
           value={title}
           onChange={(e) => setTitle(e.target.value)}
-          placeholder="Title 标题（optional）"
-          className="w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-2 text-sm outline-none focus:border-zinc-500 dark:focus:border-zinc-400"
+          placeholder="Short story or article title"
+          className="timmy-input text-sm"
         />
       </div>
-      <div>
+
+      <div className="grid gap-1.5">
+        <label htmlFor="text-body" className="text-sm font-medium" style={{ color: "var(--fg-0)" }}>
+          Chinese passage
+        </label>
         <textarea
+          id="text-body"
           value={body}
           onChange={(e) => setBody(e.target.value)}
-          placeholder="在这里粘贴中文文本… Paste Chinese text here (one paragraph per line)"
-          rows={8}
-          className="font-hanzi w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-2 text-base outline-none focus:border-zinc-500 dark:focus:border-zinc-400 resize-y"
+          placeholder="Paste Mandarin text here (one paragraph per line)..."
+          rows={7}
+          aria-describedby={error ? "add-text-error" : undefined}
+          className="timmy-textarea font-hanzi"
         />
       </div>
-      {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
-      <div className="flex flex-wrap items-center gap-4">
+
+      {error && (
+        <p id="add-text-error" role="alert" className="timmy-alert-err">
+          {error}
+        </p>
+      )}
+
+      <div className="flex flex-wrap items-center gap-3 pt-1">
         <button
           type="submit"
           disabled={busy}
-          className="rounded-lg bg-zinc-900 hover:bg-zinc-700 disabled:opacity-50 dark:bg-white dark:hover:bg-zinc-200 dark:text-zinc-900 px-4 py-2 text-sm font-medium transition-colors"
+          className="timmy-btn timmy-btn-primary"
         >
-          {busy ? "Processing 处理中…" : "Open in reader 开始阅读 →"}
+          <span>{busy ? "Preparing text…" : "Open in reader"}</span>
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+            className="timmy-btn-trailing-arrow"
+          >
+            <circle cx="6.5" cy="12" r="1.8" fill="currentColor" fillOpacity="0.24" stroke="none" />
+            <path d="M7.5 12h10.25" />
+            <path d="M13.5 7.75C15.1 9.6 16.7 11 18.25 12c-1.55 1-3.15 2.4-4.75 4.25" />
+          </svg>
         </button>
-        <label className="text-sm text-zinc-500 dark:text-zinc-400 cursor-pointer underline underline-offset-4 hover:text-zinc-800 dark:hover:text-zinc-200">
-          或上传 .txt 文件
+
+        <label className="timmy-btn timmy-btn-secondary">
+          <span>Upload .txt file</span>
           <input
             type="file"
             accept=".txt,text/plain"

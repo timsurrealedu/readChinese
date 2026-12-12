@@ -5,7 +5,7 @@ import { db } from "@/lib/db";
 import { wordSrs } from "@/lib/schema";
 import ReviewSession, { type ReviewCard } from "./session";
 
-export const metadata = { title: "复习 Review" };
+export const metadata = { title: "Review" };
 
 function currentTimeMs(): number {
   return new Date().getTime();
@@ -42,27 +42,53 @@ export default async function ReviewPage() {
   }));
 
   return (
-    <main className="max-w-xl w-full mx-auto px-4 py-8">
-      <div className="mb-6">
-        <Link href="/" className="text-xs text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200">
-          ← 总览 Dashboard
+    <main className="timmy-main timmy-shell max-w-2xl space-y-6">
+      <div className="space-y-1">
+        <Link
+          href="/"
+          className="inline-flex items-center gap-1.5 text-xs font-medium hover:underline underline-offset-4"
+          style={{ color: "var(--fg-2)" }}
+        >
+          <svg
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.6"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+            className="scale-x-[-1]"
+          >
+            <circle cx="6.5" cy="12" r="1.8" fill="currentColor" fillOpacity="0.24" stroke="none" />
+            <path d="M7.5 12h10.25" />
+            <path d="M13.5 7.75C15.1 9.6 16.7 11 18.25 12c-1.55 1-3.15 2.4-4.75 4.25" />
+          </svg>
+          <span>Back to Home</span>
         </Link>
-        <h1 className="text-lg font-semibold mt-1">复习 Review</h1>
-        <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
-          {Number(totals?.saved ?? 0)} words saved ·{" "}
-          {cards.length} due now · {Number(totals?.dueSoon ?? 0)} in queue
+        <h1 className="font-display text-2xl sm:text-3xl font-normal tracking-tight">
+          Flashcard review
+        </h1>
+        <p className="text-sm tabular-nums" style={{ color: "var(--fg-2)" }}>
+          {Number(totals?.saved ?? 0)} words saved, {cards.length} due now
         </p>
       </div>
 
       {cards.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-zinc-300 dark:border-zinc-700 px-5 py-10 text-center space-y-2">
-          <p className="font-hanzi text-4xl">太棒了</p>
-          <p className="text-sm text-zinc-500 dark:text-zinc-400">
-            All caught up — no reviews due.
+        <div className="timmy-empty-well space-y-3">
+          <p className="font-display text-2xl font-normal">All caught up</p>
+          <p className="text-sm" style={{ color: "var(--fg-1)" }}>
+            No flashcards are due right now.
           </p>
-          <p className="text-xs text-zinc-400 dark:text-zinc-500">
-            Save words from the reader to build your deck.
+          <p className="text-xs" style={{ color: "var(--fg-2)" }}>
+            Tap any word while reading and save it to add it to your review deck.
           </p>
+          <div className="pt-2">
+            <Link href="/library" className="timmy-btn timmy-btn-primary">
+              Open library
+            </Link>
+          </div>
         </div>
       ) : (
         <ReviewSession cards={cards} />

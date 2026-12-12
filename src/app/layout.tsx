@@ -1,80 +1,93 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { DM_Sans, Newsreader } from "next/font/google";
 import Link from "next/link";
+import { TimmyHeaderNav, TimmyRuntime } from "@/components/timmy-runtime";
 import DueBadge from "./due-badge";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+const newsreader = Newsreader({
+  variable: "--font-newsreader",
   subsets: ["latin"],
+  weight: ["400", "500"],
+  style: ["normal", "italic"],
 });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
+const dmSans = DM_Sans({
+  variable: "--font-dm-sans",
   subsets: ["latin"],
+  weight: ["400", "500", "600"],
 });
 
 export const metadata: Metadata = {
   title: {
-    default: "读中文 · readChinese",
-    template: "%s · 读中文",
+    default: "readChinese",
+    template: "%s - readChinese",
   },
-  description: "Learn Mandarin by reading real text with pinyin and tap-to-define",
+  description: "Learn Mandarin by reading real text with pinyin, audio, and tap-to-define",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      suppressHydrationWarning
+      className={`${newsreader.variable} ${dmSans.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col bg-zinc-50 dark:bg-zinc-950">
-        <header className="border-b border-zinc-200 dark:border-zinc-800 bg-white/80 dark:bg-zinc-900/80 backdrop-blur sticky top-0 z-40">
-          <div className="max-w-3xl mx-auto px-4 py-2 sm:py-0 sm:h-14 flex flex-col items-start sm:flex-row sm:items-center justify-between gap-1 sm:gap-4">
-            <Link href="/" className="flex items-baseline gap-2 group">
-              <span className="text-xl font-bold tracking-wide group-hover:opacity-70 transition-opacity">
-                读中文
-              </span>
-              <span className="text-xs text-zinc-500 dark:text-zinc-400 font-mono">
+      <body className="min-h-[100dvh] flex flex-col">
+        <TimmyRuntime />
+        <header
+          className="timmy-frosted-glass sticky top-0"
+          style={{
+            zIndex: "var(--z-sticky)",
+            borderTop: 0,
+            borderInline: 0,
+            borderBottom: "1px solid var(--border-subtle)",
+          }}
+        >
+          <div className="max-w-4xl mx-auto px-4 sm:px-6 py-2.5 flex flex-col items-start sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-4">
+            <Link
+              href="/"
+              className="flex items-center gap-2.5 group shrink-0"
+              style={{ color: "var(--fg-0)" }}
+            >
+              <svg
+                width="22"
+                height="22"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+                style={{ color: "var(--accent)" }}
+              >
+                <path
+                  d="M7.5 13.5a4.5 4.5 0 0 1 9 0Z"
+                  fill="currentColor"
+                  fillOpacity="0.18"
+                  stroke="none"
+                />
+                <circle cx="12" cy="12" r="8.5" />
+                <path d="M5.5 13.5h13" />
+                <path d="M8.2 13.5a3.8 3.8 0 0 1 7.6 0" />
+              </svg>
+              <span className="font-display text-xl font-medium tracking-tight group-hover:opacity-75 transition-opacity">
                 readChinese
               </span>
+              <span
+                className="font-hanzi text-xs"
+                style={{ color: "var(--fg-2)" }}
+              >
+                读中文
+              </span>
             </Link>
-            <nav className="flex w-full sm:w-auto items-center gap-4 overflow-x-auto whitespace-nowrap pb-1 sm:pb-0 text-sm">
-              <Link
-                href="/"
-                className="text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
-              >
-                总览 Stats
-              </Link>
-              <Link
-                href="/library"
-                className="text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
-              >
-                书库 Library
-              </Link>
-              <Link
-                href="/vocab"
-                className="text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
-              >
-                词汇 Vocab
-              </Link>
-              <Link
-                href="/review"
-                className="text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
-              >
-                复习 Review
-                <DueBadge />
-              </Link>
-              <Link
-                href="/settings"
-                className="text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
-              >
-                设置 Settings
-              </Link>
-            </nav>
+
+            <TimmyHeaderNav dueBadge={<DueBadge />} />
           </div>
         </header>
-        {children}
+
+        <div className="flex-1 flex flex-col">{children}</div>
       </body>
     </html>
   );
