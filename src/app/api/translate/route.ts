@@ -74,7 +74,7 @@ export async function POST(req: NextRequest) {
           {
             role: "system",
             content:
-              "You are a Mandarin-to-English translator for a language learner. Translate the given Mandarin sentence into natural, idiomatic English. Output ONLY the translation — no pinyin, no notes, no quotes.",
+              "You are a Mandarin-to-English translator for a language learner. Translate the given Mandarin sentence into natural, idiomatic English. Output ONLY the translation: no pinyin, no notes, no quotes.",
           },
           { role: "user", content: normalized },
         ],

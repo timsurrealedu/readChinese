@@ -7,17 +7,17 @@ import { usePathname } from "next/navigation";
 const NAV_ITEMS = [
   { href: "/", label: "Home" },
   { href: "/library", label: "Library" },
-  { href: "/vocab", label: "Vocabulary" },
+  { href: "/vocab", label: "Vocab" },
   { href: "/review", label: "Review", hasDueBadge: true },
   { href: "/settings", label: "Settings" },
 ];
 
 const THEMES = [
-  { id: "morning-fjord", label: "Morning Fjord", swatch: "#edf3f2", dot: "#185d78" },
-  { id: "apricot-sun", label: "Apricot Sun", swatch: "#fbe4cc", dot: "#a83238" },
-  { id: "sage-pavilion", label: "Sage Pavilion", swatch: "#eaf0ea", dot: "#964228" },
-  { id: "velvet-orbit", label: "Velvet Orbit", swatch: "#161b22", dot: "#d9a464" },
-  { id: "cassette-lounge", label: "Cassette Lounge", swatch: "#1b1724", dot: "#8dc2b3" },
+  { id: "morning-fjord", label: "Morning Fjord", dot: "#185d78" },
+  { id: "apricot-sun", label: "Apricot Sun", dot: "#a83238" },
+  { id: "sage-pavilion", label: "Sage Pavilion", dot: "#964228" },
+  { id: "velvet-orbit", label: "Velvet Orbit", dot: "#d9a464" },
+  { id: "cassette-lounge", label: "Cassette Lounge", dot: "#8dc2b3" },
 ];
 
 export function TimmyRuntime() {
@@ -28,8 +28,7 @@ export function TimmyRuntime() {
   return null;
 }
 
-export function TimmyHeaderNav({ dueBadge }: { dueBadge: React.ReactNode }) {
-  const pathname = usePathname();
+export function ThemeSwitcherButton() {
   const [activeTheme, setActiveTheme] = useState<string>("morning-fjord");
 
   useEffect(() => {
@@ -66,53 +65,59 @@ export function TimmyHeaderNav({ dueBadge }: { dueBadge: React.ReactNode }) {
   const currentThemeObj = THEMES.find((t) => t.id === activeTheme) ?? THEMES[0];
 
   return (
-    <div className="flex flex-wrap items-center gap-2 min-w-0">
-      <nav
-        aria-label="Primary navigation"
-        className="timmy-pill-dock overflow-x-auto max-w-full"
-      >
-        {NAV_ITEMS.map((item) => {
-          const isActive =
-            item.href === "/"
-              ? pathname === "/"
-              : pathname === item.href || pathname.startsWith(`${item.href}/`);
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              aria-current={isActive ? "page" : undefined}
-              className="timmy-pill-tab"
-            >
-              <span>{item.label}</span>
-              {item.hasDueBadge ? dueBadge : null}
-            </Link>
-          );
-        })}
-      </nav>
-
-      <button
-        type="button"
-        onClick={cycleTheme}
-        title={`Theme: ${currentThemeObj.label} (click to switch)`}
-        aria-label={`Switch theme, current is ${currentThemeObj.label}`}
-        className="timmy-btn timmy-btn-ghost timmy-btn-sm shrink-0"
+    <button
+      type="button"
+      onClick={cycleTheme}
+      title={`Theme: ${currentThemeObj.label} (click to switch)`}
+      aria-label={`Switch theme, current is ${currentThemeObj.label}`}
+      className="timmy-btn timmy-btn-ghost timmy-btn-sm shrink-0"
+      style={{
+        backgroundColor: "var(--glass-well)",
+        border: "1px solid var(--border-subtle)",
+        minHeight: "36px",
+        paddingInline: "0.625rem",
+      }}
+    >
+      <span
+        className="inline-block w-2.5 h-2.5 rounded-full shrink-0"
         style={{
-          backgroundColor: "var(--glass-well)",
-          border: "1px solid var(--border-subtle)",
+          backgroundColor: currentThemeObj.dot,
+          boxShadow: "0 0 0 2px var(--bg-elevated)",
         }}
-      >
-        <span
-          className="inline-block w-2.5 h-2.5 rounded-full shrink-0"
-          style={{
-            backgroundColor: currentThemeObj.dot,
-            boxShadow: "0 0 0 2px var(--bg-elevated)",
-          }}
-          aria-hidden="true"
-        />
-        <span className="hidden sm:inline text-xs font-medium" style={{ color: "var(--fg-1)" }}>
-          {currentThemeObj.label}
-        </span>
-      </button>
-    </div>
+        aria-hidden="true"
+      />
+      <span className="text-xs font-medium" style={{ color: "var(--fg-1)" }}>
+        {currentThemeObj.label}
+      </span>
+    </button>
+  );
+}
+
+export function TimmyHeaderNav({ dueBadge }: { dueBadge: React.ReactNode }) {
+  const pathname = usePathname();
+
+  return (
+    <nav
+      aria-label="Primary navigation"
+      className="timmy-pill-dock w-full sm:w-auto justify-between sm:justify-start overflow-x-auto no-scrollbar"
+    >
+      {NAV_ITEMS.map((item) => {
+        const isActive =
+          item.href === "/"
+            ? pathname === "/"
+            : pathname === item.href || pathname.startsWith(`${item.href}/`);
+        return (
+          <Link
+            key={item.href}
+            href={item.href}
+            aria-current={isActive ? "page" : undefined}
+            className="timmy-pill-tab text-xs sm:text-sm px-2.5 sm:px-3.5"
+          >
+            <span>{item.label}</span>
+            {item.hasDueBadge ? dueBadge : null}
+          </Link>
+        );
+      })}
+    </nav>
   );
 }

@@ -66,7 +66,7 @@ export async function POST(req: NextRequest) {
           {
             role: "system",
             content:
-              'You are a Mandarin teaching assistant. Generate exactly 2 short, natural, everyday example sentences that clearly show how the given Mandarin word is used — if it is a grammatical particle or function word, the sentences MUST demonstrate its grammar (e.g. aspect markers like 着/了/过). Reply with ONLY a JSON array, no markdown fences: [{"zh":"句子","pinyin":"jù zi","en":"English translation"},{"zh":"…","pinyin":"…","en":"…"}]',
+              'You are a Mandarin teaching assistant. Generate exactly 2 short, natural, everyday example sentences that clearly show how the given Mandarin word is used; if it is a grammatical particle or function word, the sentences MUST demonstrate its grammar (e.g. aspect markers like 着/了/过). Reply with ONLY a JSON array, no markdown fences: [{"zh":"句子","pinyin":"jù zi","en":"English translation"},{"zh":"…","pinyin":"…","en":"…"}]',
           },
           { role: "user", content: w },
         ],

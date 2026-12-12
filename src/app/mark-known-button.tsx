@@ -34,7 +34,7 @@ export default function MarkKnownButton({
       disabled={busy}
       title={known ? "Mark as not known" : "I know this character"}
       aria-label={known ? `Mark ${char} as not known` : `Mark ${char} as known`}
-      className="shrink-0 inline-flex items-center justify-center w-8 h-8 rounded-full text-xs font-semibold transition-all disabled:opacity-45 cursor-pointer active:scale-95"
+      className="shrink-0 inline-flex items-center justify-center w-8 h-8 rounded-full text-xs font-semibold transition-[transform,background-color,border-color,color,opacity] disabled:opacity-45 cursor-pointer active:scale-95"
       style={
         known
           ? {

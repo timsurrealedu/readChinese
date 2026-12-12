@@ -2,6 +2,11 @@
 @import "../styles/timmy-tokens.css";
 @source "../";
 
+:where(:root) {
+  --font-newsreader: "Newsreader", Georgia, serif;
+  --font-dm-sans: "DM Sans", system-ui, -apple-system, sans-serif;
+}
+
 @theme inline {
   --font-display: var(--font-newsreader), "Newsreader", Georgia, serif;
   --font-sans: var(--font-dm-sans), "DM Sans", system-ui, -apple-system, sans-serif;
@@ -35,6 +40,36 @@ body {
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes timmy-rise-in {
+    from {
+      opacity: 0;
+      transform: translate3d(0, 10px, 0);
+    }
+    to {
+      opacity: 1;
+      transform: translate3d(0, 0, 0);
+    }
+  }
+
+  .timmy-main > * {
+    animation: timmy-rise-in var(--dur-fluid) var(--ease-fluid) backwards;
+  }
+  .timmy-main > *:nth-child(2) { animation-delay: 40ms; }
+  .timmy-main > *:nth-child(3) { animation-delay: 80ms; }
+  .timmy-main > *:nth-child(4) { animation-delay: 120ms; }
+  .timmy-main > *:nth-child(5) { animation-delay: 160ms; }
 }
 
 /* Concentric Surfaces & Cards */
@@ -326,13 +361,14 @@ ruby.hz-word rt {
   border-radius: 12px;
   margin: 0.12em 0.07em;
   padding: 0.2em 0.22em 0.14em;
+  touch-action: pan-y;
   user-select: none;
   -webkit-user-select: none;
   transition:
     background-color var(--dur-fast) var(--ease-silk),
     color var(--dur-fast) var(--ease-silk),
     box-shadow var(--dur-fast) var(--ease-silk),
-    transform var(--dur-press) var(--ease-tactile);
+    transform var(--dur-spring) var(--spring-pop);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -359,9 +395,28 @@ ruby.hz-word rt {
 .hz-word-speaking {
   background-color: var(--accent-soft);
   color: var(--fg-0);
+  transform: translateY(-1px);
+}
+
+.timmy-voice-bar {
+  transition:
+    opacity var(--dur-calm) var(--ease-silk),
+    transform var(--dur-glide) var(--spring-glide);
+}
+
+@starting-style {
+  .timmy-voice-bar {
+    opacity: 0;
+    transform: translate3d(0, 16px, 0);
+  }
 }
 
 .hz-word-speaking ruby.hz-word rt {
   color: var(--accent);
   font-weight: 600;
 }
+
+.tone-1 { color: var(--status-err); }
+.tone-2 { color: var(--status-ok); }
+.tone-3 { color: var(--accent); }
+.tone-4 { color: var(--trace-4); }

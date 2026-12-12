@@ -75,10 +75,10 @@ const CJK_RE = /[\u3400-\u9FFF\uF900-\uFAFF]/;
 
 const TONE_CLASSES = [
   "",
-  "text-rose-600 dark:text-rose-400",
-  "text-emerald-600 dark:text-emerald-400",
-  "text-sky-600 dark:text-sky-400",
-  "text-violet-600 dark:text-violet-400",
+  "tone-1",
+  "tone-2",
+  "tone-3",
+  "tone-4",
 ];
 
 const TONE_PATHS = ["", "M2 3 H26", "M2 12 L26 2", "M2 3 Q9 14 15 10 Q21 6 26 2", "M2 2 L26 12"];
@@ -804,7 +804,7 @@ export default function Reader({
         ? `a-${paragraph}-${sentenceIndex}`
         : `f-${paragraph}`;
 
-    const TRAILING_PUNCT_RE = /^[\s\u3000]*[，。、；：？！…—”’」』）〉》】.,!?;:\])]+/;
+    const TRAILING_PUNCT_RE = /^[\s\u3000]*[，。、；：？！…\u2014”’」』）〉》】.,!?;:\])]+/;
     const LEADING_PUNCT_RE = /^[“‘「『（〈《【(\[]+[\s\u3000]*$/;
 
     const nodes: React.ReactNode[] = [];
@@ -1028,7 +1028,7 @@ export default function Reader({
       )}
 
       <article
-        className="timmy-card font-hanzi text-[2rem] leading-[2.4] sm:text-[2.4rem] sm:leading-[2.5] px-5 sm:px-10 py-9"
+        className="timmy-card font-hanzi text-[1.75rem] leading-[2.35] sm:text-[2.4rem] sm:leading-[2.5] px-4 sm:px-10 py-6 sm:py-9"
         onClick={() => {
           if (suppressClickRef.current) return;
           setSelection(null);
@@ -1189,7 +1189,7 @@ export default function Reader({
         aria-label={selection ? `Meaning of ${selection.surface}` : "Word lookup"}
       >
         {selection && (
-          <div className="p-5 sm:p-6 space-y-4 max-h-[80dvh] overflow-y-auto">
+          <div className="p-4 sm:p-6 space-y-4 max-h-[82dvh] overflow-y-auto">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <div className="font-hanzi text-3xl font-semibold break-all leading-snug">
@@ -1307,9 +1307,11 @@ export default function Reader({
                           </span>
                         )}
                       </div>
-                      <span className="text-xs truncate" style={{ color: "var(--fg-1)" }}>
+                      <span className="text-xs text-right leading-snug" style={{ color: "var(--fg-1)" }}>
                         {comp.contextualGloss ||
-                          comp.defs?.[0] ||
+                          (comp.defs && comp.defs.length > 0
+                            ? comp.defs.join("; ")
+                            : null) ||
                           (comp.defs === null ? "Loading…" : "No entry")}
                       </span>
                     </button>
@@ -1342,7 +1344,7 @@ export default function Reader({
               </div>
             )}
 
-            <div className={`grid gap-2.5 ${selection.contextual ? "grid-cols-1" : "grid-cols-2"}`}>
+            <div className={`grid gap-2.5 ${selection.contextual ? "grid-cols-1" : "grid-cols-1 sm:grid-cols-2"}`}>
               <button
                 type="button"
                 onClick={() => void saveToReview()}
@@ -1509,7 +1511,7 @@ export default function Reader({
         style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}
       >
         <div
-          className="timmy-frosted-glass pointer-events-auto w-full max-w-2xl rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3"
+          className="timmy-frosted-glass timmy-voice-bar pointer-events-auto w-full max-w-2xl rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2"
           role="region"
           aria-label="Voice reading controls"
         >
@@ -1643,7 +1645,7 @@ export default function Reader({
                 )}
               </div>
 
-              <div className="flex items-center gap-3 flex-1 min-w-[180px] max-w-xs">
+              <div className="flex items-center gap-3 w-full sm:w-auto sm:flex-1 sm:min-w-[180px] sm:max-w-xs order-3 sm:order-2">
                 <label
                   htmlFor="voice-speed-slider"
                   className="text-xs font-medium shrink-0"
@@ -1670,7 +1672,7 @@ export default function Reader({
                 </span>
               </div>
 
-              <div className="text-xs tabular-nums shrink-0" style={{ color: "var(--fg-2)" }}>
+              <div className="text-xs tabular-nums shrink-0 ml-auto sm:ml-0 order-2 sm:order-3" style={{ color: "var(--fg-2)" }}>
                 {voice.state.totalSentences > 0
                   ? `${voice.state.sentenceIndex + 1} / ${voice.state.totalSentences}`
                   : "0 / 0"}

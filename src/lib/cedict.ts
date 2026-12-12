@@ -98,6 +98,40 @@ export interface LookupResult {
   ngrams?: NgramCandidate[];
 }
 
+const META_DEF_RE =
+  /^(?:(?:old|erhua|Japanese|Korean|ancient)\s+)?variant of |^see |^same as |^used in |^abbr\.?\s+for |^surname |^CL:/i;
+
+function isMetaDef(def: string): boolean {
+  return META_DEF_RE.test(def.trim());
+}
+
+function entryScore(entry: DictEntry): number {
+  const hasRealDef = entry.defs.some((d) => !isMetaDef(d));
+  const isCapitalized = /^[A-Z]/.test(entry.pinyin.trim());
+  let score = 0;
+  if (hasRealDef) score += 100;
+  if (!isCapitalized) score += 10;
+  return score;
+}
+
+function rankEntries(entries: DictEntry[]): DictEntry[] {
+  return entries
+    .map((entry, idx) => {
+      const realDefs = entry.defs.filter((d) => !isMetaDef(d));
+      const metaDefs = entry.defs.filter((d) => isMetaDef(d));
+      return {
+        entry: {
+          ...entry,
+          defs: realDefs.length > 0 ? [...realDefs, ...metaDefs] : entry.defs,
+        },
+        score: entryScore(entry),
+        idx,
+      };
+    })
+    .sort((a, b) => b.score - a.score || a.idx - b.idx)
+    .map((x) => x.entry);
+}
+
 export function lookupWord(word: string): LookupResult {
   const w = word.trim();
   if (!w) return { exact: [], related: [] };
@@ -105,7 +139,7 @@ export function lookupWord(word: string): LookupResult {
   const exactRows = selectVocab()
     .where(or(eq(vocab.simplified, w), eq(vocab.traditional, w)))
     .all();
-  const exact = dedupe(exactRows);
+  const exact = rankEntries(dedupe(exactRows));
 
   const related = new Map<string, DictEntry[]>();
 

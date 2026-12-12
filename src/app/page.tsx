@@ -54,7 +54,7 @@ export default async function DashboardPage() {
 
         <div className="timmy-progress-track h-7">
           <div
-            className="absolute inset-y-0 left-0 rounded-full transition-all"
+            className="absolute inset-y-0 left-0 rounded-full transition-[width]"
             style={{
               width: `${Math.min(encPct, 100)}%`,
               backgroundColor: "var(--accent-soft)",
@@ -73,7 +73,7 @@ export default async function DashboardPage() {
         </div>
       </section>
 
-      <section className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-stretch">
+      <section className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_1.4fr] gap-4 items-stretch">
         <div className="timmy-card flex flex-col justify-between">
           <div>
             <div className="text-3xl font-semibold tabular-nums">{newToday}</div>
@@ -111,7 +111,7 @@ export default async function DashboardPage() {
               <div
                 key={a.day}
                 title={`${a.day}: ${a.events} reads`}
-                className="flex-1 rounded-sm transition-all"
+                className="flex-1 rounded-sm transition-[height,opacity]"
                 style={{
                   height: `${Math.max((a.events / maxEvents) * 100, a.events > 0 ? 25 : 14)}%`,
                   backgroundColor: a.events > 0 ? "var(--accent)" : "var(--bg-well)",

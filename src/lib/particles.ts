@@ -11,7 +11,7 @@ const NOTES: ParticleNote[] = [
     key: "着",
     pinyin: "zhe",
     label: "持续体 · ongoing (-ing)",
-    note: "Attached after a verb to mark an action in progress or a continuing state — like English “-ing”.",
+    note: "Attached after a verb to mark an action in progress or a continuing state, like English “-ing”.",
     examples: [
       { zh: "他看着电视。", en: "He is watching TV." },
       { zh: "她穿着红色的裙子。", en: "She is wearing a red skirt (state)." },
@@ -231,7 +231,7 @@ const NOTES: ParticleNote[] = [
     key: "才",
     pinyin: "cái",
     label: "时间副词 · only just / not until",
-    note: "Earlier than expected ('already')? No — 才 = later than expected or 'only then'; also small-quantity emphasis.",
+    note: "Earlier than expected ('already')? No, 才 means later than expected or 'only then'; also small-quantity emphasis.",
     examples: [
       { zh: "他昨天才到。", en: "He didn't arrive until yesterday." },
       { zh: "我才喝了半杯。", en: "I've only drunk half a cup." },
