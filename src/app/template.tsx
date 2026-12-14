@@ -52,8 +52,10 @@ export default function AppTemplate({ children }: { children: React.ReactNode })
   }, [pathname]);
 
   return (
-    <div ref={ref} className="flex-1 flex flex-col min-w-0">
-      {children}
+    <div className="flex-1 flex flex-col min-w-0 overflow-x-clip">
+      <div ref={ref} className="flex-1 flex flex-col min-w-0">
+        {children}
+      </div>
     </div>
   );
 }

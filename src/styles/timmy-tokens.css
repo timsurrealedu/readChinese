@@ -1,4 +1,4 @@
-/* Timmy Design Language v6.4.1: Smooth Calm Retro-Optimism + Clean Frosted Perspex + Mobile Predictive Back
+/* Timmy Design Language v6.4.2: Smooth Calm Retro-Optimism + Clean Frosted Perspex + Mobile Predictive Back
    Concentric Pebble Geometry, Frosted Perspex (default), Opt-In Liquid Glass, & Adaptive Worlds:
    - morning-fjord (Light default)
    - apricot-sun (Warm broadsheet)
@@ -846,6 +846,11 @@
 /* Browser Chrome Integration */
 html {
   scroll-padding-block-start: 5.5rem;
+  overflow-x: clip;
+}
+
+body {
+  overflow-x: clip;
 }
 
 ::selection {
@@ -1448,8 +1453,24 @@ a {
   :where(.timmy-main, [data-timmy-stage], :where(.timmy-app-shell, [data-timmy-shell]) > main) {
     view-transition-name: timmy-stage;
   }
-  :root[data-vt-kind="theme"] :where(.timmy-main, [data-timmy-stage], :where(.timmy-app-shell, [data-timmy-shell]) > main, #main-content) {
+  .timmy-navbar,
+  [data-timmy-navbar] {
+    view-transition-name: timmy-navbar;
+  }
+  .timmy-bottom-nav {
+    view-transition-name: timmy-bottom-nav;
+  }
+  :root[data-vt-kind="theme"] :where(.timmy-main, [data-timmy-stage], :where(.timmy-app-shell, [data-timmy-shell]) > main, #main-content, .timmy-navbar, [data-timmy-navbar], .timmy-bottom-nav) {
     view-transition-name: none;
+  }
+  ::view-transition-group(timmy-navbar),
+  ::view-transition-old(timmy-navbar),
+  ::view-transition-new(timmy-navbar),
+  ::view-transition-group(timmy-bottom-nav),
+  ::view-transition-old(timmy-bottom-nav),
+  ::view-transition-new(timmy-bottom-nav) {
+    animation: none;
+    mix-blend-mode: normal;
   }
   :root::view-transition-old(*),
   :root::view-transition-new(*) {
@@ -2757,6 +2778,26 @@ details.timmy-details {
   .timmy-bottom-nav-item.is-active {
     background: var(--accent);
     color: var(--accent-ink);
+  }
+
+  .timmy-bottom-nav.has-sliding-pill[data-dock-upgraded="true"] > .timmy-dock-indicator {
+    background: var(--bg-elevated);
+    box-shadow: var(--shadow-pill);
+  }
+
+  .timmy-bottom-nav.has-sliding-pill[data-dock-upgraded="true"] > .timmy-bottom-nav-item,
+  .timmy-bottom-nav.has-sliding-pill[data-dock-upgraded="true"] > .timmy-bottom-nav-item[aria-selected="true"],
+  .timmy-bottom-nav.has-sliding-pill[data-dock-upgraded="true"] > .timmy-bottom-nav-item[aria-current="page"],
+  .timmy-bottom-nav.has-sliding-pill[data-dock-upgraded="true"] > .timmy-bottom-nav-item.is-active {
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .timmy-bottom-nav.has-sliding-pill[data-dock-upgraded="true"] > .timmy-bottom-nav-item[aria-selected="true"],
+  .timmy-bottom-nav.has-sliding-pill[data-dock-upgraded="true"] > .timmy-bottom-nav-item[aria-current="page"],
+  .timmy-bottom-nav.has-sliding-pill[data-dock-upgraded="true"] > .timmy-bottom-nav-item.is-active {
+    color: var(--accent);
+    font-weight: 600;
   }
 
   .timmy-bottom-nav-item:active {

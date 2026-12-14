@@ -1,4 +1,4 @@
-/* Timmy's Touch v6.4.1: GPU-Light, Dramatic Physical UX Runtime (timmy-ui.js)
+/* Timmy's Touch v6.4.2: GPU-Light, Dramatic Physical UX Runtime (timmy-ui.js)
    Auto-upgrades pages, routes, tabs/docks, GPU sliders, dropdowns, modals, checklists, details,
    theme switches, FLIP lists, auto-hide navbars, predictive back, and toasts. */
 (() => {
@@ -780,8 +780,10 @@
 
     dockEl.classList.add("has-sliding-pill");
     dockEl.dataset.dockUpgraded = "true";
-    const pos = getComputedStyle(dockEl).position;
-    if (pos === "static") dockEl.style.position = "relative";
+    const cs = getComputedStyle(dockEl);
+    if (cs.position === "static" && cs.display !== "none" && !dockEl.classList.contains("timmy-bottom-nav")) {
+      dockEl.style.position = "relative";
+    }
 
     let indicator = dockEl.querySelector(":scope > .timmy-dock-indicator");
     if (!indicator) {
@@ -1007,7 +1009,7 @@
       move(true, el);
       window.setTimeout(() => {
         if (previewEl === el) previewEl = null;
-      }, 220);
+      }, 1200);
     };
 
     dockEl.addEventListener("pointerdown", (e) => {
@@ -2386,6 +2388,7 @@
 
     const anchor = e.target?.closest?.("a[href]");
     if (!anchor) return;
+    if (root.dataset.timmySpa === "true" || anchor.closest("[data-timmy-spa-nav='true']")) return;
     if (anchor.hasAttribute("data-no-nav") || anchor.hasAttribute("download")) return;
     const targetAttr = (anchor.getAttribute("target") || "").toLowerCase();
     if (targetAttr && targetAttr !== "_self") return;

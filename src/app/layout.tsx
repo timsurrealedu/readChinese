@@ -36,10 +36,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html
       lang="en"
+      data-timmy-spa="true"
       suppressHydrationWarning
-      className={`${newsreader.variable} ${dmSans.variable} h-full antialiased`}
+      className={`${newsreader.variable} ${dmSans.variable} antialiased`}
     >
-      <body className="min-h-[100dvh] flex flex-col overflow-x-hidden">
+      <body className="min-h-[100dvh] flex flex-col overflow-x-clip">
         <TimmyRuntime />
         <header className="timmy-navbar app-navbar" data-auto-hide="true">
           <Link

@@ -126,6 +126,7 @@ export function TimmyHeaderNav({ dueBadge }: { dueBadge: React.ReactNode }) {
           <Link
             key={href}
             href={href}
+            data-no-nav="true"
             aria-current={isActive ? "page" : undefined}
             onClick={(e) => previewDockTo(e.currentTarget)}
             className="timmy-pill-tab justify-center text-sm px-2.5"
@@ -158,6 +159,7 @@ export function TimmyBottomNav({ dueBadge }: { dueBadge: React.ReactNode }) {
           <Link
             key={href}
             href={href}
+            data-no-nav="true"
             aria-current={isActive ? "page" : undefined}
             onClick={(e) => previewDockTo(e.currentTarget)}
             className={isActive ? "timmy-bottom-nav-item is-active" : "timmy-bottom-nav-item"}
