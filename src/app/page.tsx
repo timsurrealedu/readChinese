@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { connection } from "next/server";
-import { DAILY_TARGET, FAMILIAR_EXPOSURES } from "@/lib/grade";
+import { pinyin } from "pinyin-pro";
+import { DAILY_TARGET } from "@/lib/grade";
+import { estimateReadMinutes } from "@/lib/difficulty";
 import {
   getAutoKnownCandidates,
   getCoverage,
@@ -10,13 +12,17 @@ import {
   getRecommendation,
   getStreak,
 } from "@/lib/stats";
-import MarkKnownButton from "./mark-known-button";
+import { IconArrowEast, IconBook, IconOrbit } from "@/components/solace-icons";
+import { DifficultyBars, GoalRing } from "@/components/visual-meters";
+import CharacterDeck from "./character-deck";
 
 export const metadata = { title: "Home" };
 
-function pct(n: number, d: number): string {
-  if (d === 0) return "0%";
-  return `${Math.round((n / d) * 1000) / 10}%`;
+function resolveTargetPinyin(char: string, stored: string | null): string | null {
+  const first = stored?.split("/")[0]?.trim() ?? "";
+  if (first.length > 0 && !/^[0-9.]+$/.test(first)) return first;
+  const computed = pinyin(char, { toneType: "symbol" }).trim();
+  return computed.length > 0 ? computed : null;
 }
 
 export default async function DashboardPage() {
@@ -25,7 +31,11 @@ export default async function DashboardPage() {
   const coverage = getCoverage();
   const newToday = getNewCharsToday();
   const streak = getStreak();
-  const targets = getNextTargets(10);
+  const targets = getNextTargets(8).map((t) => ({
+    char: t.char,
+    rank: t.rank,
+    pinyin: resolveTargetPinyin(t.char, t.pinyin),
+  }));
   const activity = getRecentActivity(14);
   const recommendation = getRecommendation();
   const autoKnown = getAutoKnownCandidates(8);
@@ -35,24 +45,28 @@ export default async function DashboardPage() {
   const encPct = Math.max((coverage.encountered / coverage.goal) * 100, knownPct);
 
   return (
-    <main className="timmy-main timmy-shell max-w-4xl space-y-8">
-      <section className="space-y-4">
-        <div>
-          <h1 className="font-display text-2xl sm:text-3xl font-normal tracking-tight">
-            Your path to 90% reading coverage
+    <main className="timmy-main timmy-shell home-shell max-w-4xl">
+      <section>
+        <div className="flex items-baseline justify-between gap-3">
+          <h1 className="font-display text-xl sm:text-2xl font-normal tracking-tight">
+            Today
           </h1>
-          <p className="text-sm mt-1" style={{ color: "var(--fg-2)" }}>
-            <span className="tabular-nums">
-              You have encountered {coverage.encountered} of the top {coverage.goal} Mandarin characters, with{" "}
-              <span className="font-semibold" style={{ color: "var(--accent)" }}>
-                {pct(coverage.known, coverage.goal)} mastered
-              </span>{" "}
-              (goal: {DAILY_TARGET} new characters per day).
+          <div className="text-xs sm:text-sm tabular-nums" style={{ color: "var(--fg-2)" }}>
+            <span className="font-semibold" style={{ color: "var(--fg-0)" }}>
+              {coverage.encountered}
             </span>
-          </p>
+            {" / "}
+            {coverage.goal}
+          </div>
         </div>
-
-        <div className="timmy-progress-track h-7">
+        <div
+          className="timmy-progress-track h-2 mt-2"
+          role="progressbar"
+          aria-label="Character coverage"
+          aria-valuenow={coverage.encountered}
+          aria-valuemin={0}
+          aria-valuemax={coverage.goal}
+        >
           <div
             className="absolute inset-y-0 left-0 rounded-full transition-[width]"
             style={{
@@ -64,65 +78,6 @@ export default async function DashboardPage() {
             className="timmy-progress-fill absolute inset-y-0 left-0"
             style={{ width: `${Math.min(knownPct, 100)}%` }}
           />
-          <div
-            className="absolute inset-0 flex items-center justify-center text-xs font-semibold tabular-nums"
-            style={{ color: "var(--fg-0)" }}
-          >
-            {coverage.encountered} / {coverage.goal}
-          </div>
-        </div>
-      </section>
-
-      <section className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_1.4fr] gap-4 items-stretch">
-        <div className="timmy-card flex flex-col justify-between">
-          <div>
-            <div className="text-3xl font-semibold tabular-nums">{newToday}</div>
-            <div className="text-xs mt-1" style={{ color: "var(--fg-2)" }}>
-              new chars today (target {DAILY_TARGET})
-            </div>
-          </div>
-          <div className="timmy-progress-track h-2 mt-4">
-            <div
-              className="timmy-progress-fill"
-              style={{ width: `${Math.min((newToday / DAILY_TARGET) * 100, 100)}%` }}
-            />
-          </div>
-        </div>
-
-        <div className="timmy-card flex flex-col justify-between">
-          <div>
-            <div className="text-3xl font-semibold tabular-nums">{streak}</div>
-            <div className="text-xs mt-1" style={{ color: "var(--fg-2)" }}>
-              day streak, read anything to keep it
-            </div>
-          </div>
-          <div className="mt-4 flex items-center gap-2 text-xs" style={{ color: "var(--fg-2)" }}>
-            <span
-              className="timmy-status-dot"
-              style={{ backgroundColor: streak > 0 ? "var(--status-ok)" : "var(--border-control)" }}
-            />
-            <span>{streak > 0 ? "Active reading habit" : "Start today"}</span>
-          </div>
-        </div>
-
-        <div className="timmy-card flex flex-col justify-between">
-          <div className="flex items-end gap-1.5 h-10">
-            {activity.map((a) => (
-              <div
-                key={a.day}
-                title={`${a.day}: ${a.events} reads`}
-                className="flex-1 rounded-sm transition-[height,opacity]"
-                style={{
-                  height: `${Math.max((a.events / maxEvents) * 100, a.events > 0 ? 25 : 14)}%`,
-                  backgroundColor: a.events > 0 ? "var(--accent)" : "var(--bg-well)",
-                  opacity: a.events > 0 ? 0.85 : 1,
-                }}
-              />
-            ))}
-          </div>
-          <div className="text-xs mt-3" style={{ color: "var(--fg-2)" }}>
-            Last 14 days of reading
-          </div>
         </div>
       </section>
 
@@ -130,142 +85,122 @@ export default async function DashboardPage() {
         {recommendation ? (
           <Link
             href={`/read/${recommendation.id}`}
-            className="timmy-card-tonal block group"
+            className="timmy-card-tonal timmy-card-interactive block group"
+            style={{ padding: "0.875rem 1rem" }}
           >
-            <div className="flex items-start justify-between gap-4">
-              <div className="min-w-0">
-                <div className="flex items-center gap-2 text-xs font-medium mb-1.5" style={{ color: "var(--accent)" }}>
-                  <span className="timmy-status-dot" style={{ backgroundColor: "var(--accent)" }} />
-                  <span>Recommended next read</span>
+            <div className="timmy-card-surface flex items-center justify-between gap-3">
+              <div className="min-w-0 flex-1">
+                <div
+                  className="inline-flex items-center gap-1.5 text-xs font-medium"
+                  style={{ color: "var(--accent)" }}
+                >
+                  <IconBook size={14} />
+                  <span>Next read</span>
                 </div>
-                <div className="font-hanzi text-xl font-semibold group-hover:underline underline-offset-4">
+                <div className="font-hanzi text-lg sm:text-xl font-semibold leading-snug truncate mt-0.5 group-hover:underline underline-offset-4">
                   {recommendation.title}
                 </div>
-                <div className="text-sm mt-1 tabular-nums" style={{ color: "var(--fg-1)" }}>
-                  About {recommendation.pctUnknown}% new words, {recommendation.hanziCount} characters total
+                <div className="flex items-center gap-3 text-xs tabular-nums mt-1" style={{ color: "var(--fg-2)" }}>
+                  <DifficultyBars pctUnknown={recommendation.pctUnknown} />
+                  <span>{estimateReadMinutes(recommendation.hanziCount)}</span>
+                  {recommendation.unknownChars.length > 0 && (
+                    <span className="hidden sm:inline font-hanzi truncate">
+                      {recommendation.unknownChars.slice(0, 8).join(" ")}
+                    </span>
+                  )}
                 </div>
-                {recommendation.unknownChars.length > 0 && (
-                  <div className="font-hanzi text-sm mt-2" style={{ color: "var(--fg-2)" }}>
-                    New characters inside:{" "}
-                    {recommendation.unknownChars.slice(0, 12).map((c, i) => (
-                      <span key={i} className="inline-block mx-0.5">
-                        {c}
-                      </span>
-                    ))}
-                  </div>
-                )}
               </div>
-              <svg
-                width="18"
-                height="18"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-                className="shrink-0 mt-1 timmy-nav-arrow-east transition-transform group-hover:translate-x-1"
+              <IconArrowEast
+                size={18}
+                className="shrink-0 timmy-nav-arrow-east transition-transform group-hover:translate-x-1"
                 style={{ color: "var(--accent)" }}
-              >
-                <circle cx="6.5" cy="12" r="1.8" fill="currentColor" fillOpacity="0.24" stroke="none" />
-                <path d="M7.5 12h10.25" />
-                <path d="M13.5 7.75C15.1 9.6 16.7 11 18.25 12c-1.55 1-3.15 2.4-4.75 4.25" />
-              </svg>
+              />
             </div>
           </Link>
         ) : (
-          <div className="timmy-empty-well space-y-3">
-            <p className="text-sm" style={{ color: "var(--fg-1)" }}>
-              No texts in your library yet. Add a Chinese passage to get personalized recommendations.
-            </p>
-            <Link href="/library" className="timmy-btn timmy-btn-primary">
-              Open library
+          <div
+            className="timmy-empty-well flex items-center justify-between gap-4 text-left"
+            style={{ padding: "1.25rem 1rem" }}
+          >
+            <div className="flex items-center gap-2.5">
+              <IconBook size={18} style={{ color: "var(--accent)" }} />
+              <p className="text-sm" style={{ color: "var(--fg-1)" }}>
+                No stories yet
+              </p>
+            </div>
+            <Link href="/library" className="timmy-btn timmy-btn-primary shrink-0">
+              Add text
             </Link>
           </div>
         )}
       </section>
 
-      {autoKnown.length > 0 && (
-        <section className="space-y-3">
-          <div>
-            <h2 className="text-sm font-semibold" style={{ color: "var(--fg-0)" }}>
-              Characters you have seen 5+ times
-            </h2>
-            <p className="text-xs mt-0.5" style={{ color: "var(--fg-2)" }}>
-              Mark characters you already recognize to hide their pinyin while reading.
-            </p>
+      <section>
+        <div
+          className="timmy-card grid grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)_minmax(0,1.35fr)] items-stretch"
+          style={{ padding: "0.75rem 0" }}
+        >
+          <div className="px-3 sm:px-4 min-w-0 flex items-center gap-2.5">
+            <GoalRing current={newToday} target={DAILY_TARGET} />
+            <div className="min-w-0">
+              <div className="text-base sm:text-lg font-semibold tabular-nums leading-tight">
+                {newToday}
+                <span className="text-xs font-normal" style={{ color: "var(--fg-2)" }}>
+                  /{DAILY_TARGET}
+                </span>
+              </div>
+              <div className="text-xs mt-0.5" style={{ color: "var(--fg-2)" }}>
+                Today
+              </div>
+            </div>
           </div>
-          <ul className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            {autoKnown.map((c) => (
-              <li
-                key={c.char}
-                className="timmy-card flex items-center justify-between gap-2"
-                style={{ padding: "0.75rem 1rem" }}
-              >
-                <div className="min-w-0 flex-1">
-                  <div className="font-hanzi text-2xl leading-none">{c.char}</div>
-                  <div className="text-xs mt-1 tabular-nums" style={{ color: "var(--fg-2)" }}>
-                    seen {c.exposures} times
-                  </div>
-                </div>
-                <MarkKnownButton char={c.char} />
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
 
-      <section className="space-y-3">
-        <div>
-          <h2 className="text-sm font-semibold" style={{ color: "var(--fg-0)" }}>
-            Up next to learn
-          </h2>
-          <p className="text-xs mt-0.5" style={{ color: "var(--fg-2)" }}>
-            High-frequency characters ordered by how often they appear in everyday Chinese.
-          </p>
-        </div>
-        {targets.length === 0 ? (
-          <div className="timmy-alert flex items-center gap-2.5">
-            <svg
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-              style={{ color: "var(--status-ok)" }}
-            >
-              <circle cx="12" cy="12" r="8.25" fill="currentColor" fillOpacity="0.18" />
-              <path d="M8.75 12.25l2.25 2.25 4.5-4.75" />
-            </svg>
-            <span>You have covered every character in the top {coverage.goal}.</span>
+          <div
+            className="px-3 sm:px-4 min-w-0 flex flex-col justify-center"
+            style={{ borderInlineStart: "1px solid var(--border-subtle)" }}
+          >
+            <div className="flex items-center gap-1.5 text-base sm:text-lg font-semibold tabular-nums leading-tight">
+              <IconOrbit
+                size={16}
+                style={{ color: streak > 0 ? "var(--accent)" : "var(--fg-2)" }}
+              />
+              <span>{streak}d</span>
+            </div>
+            <div className="text-xs mt-0.5" style={{ color: "var(--fg-2)" }}>
+              Streak
+            </div>
           </div>
-        ) : (
-          <ul className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-            {targets.map((t) => (
-              <li
-                key={t.char}
-                className="timmy-card flex items-center justify-between gap-2"
-                style={{ padding: "0.75rem 0.875rem" }}
-              >
-                <div className="min-w-0">
-                  <div className="font-hanzi text-2xl leading-none">{t.char}</div>
-                  <div className="text-xs truncate mt-1 tabular-nums" style={{ color: "var(--fg-2)" }}>
-                    #{t.rank} {t.pinyin?.split("/")[0] ?? ""}
-                  </div>
-                </div>
-                <MarkKnownButton char={t.char} />
-              </li>
-            ))}
-          </ul>
-        )}
-        <p className="text-xs" style={{ color: "var(--fg-2)" }}>
-          Characters count as known once marked or after {FAMILIAR_EXPOSURES}+ exposures in texts.
-        </p>
+
+          <div
+            className="px-3 sm:px-4 min-w-0 flex flex-col justify-between"
+            style={{ borderInlineStart: "1px solid var(--border-subtle)" }}
+          >
+            <div
+              className="flex items-end gap-[2px] sm:gap-1 h-5"
+              aria-label="Last 14 days activity"
+            >
+              {activity.map((a) => (
+                <div
+                  key={a.day}
+                  title={`${a.day}: ${a.events} reads`}
+                  className="flex-1 rounded-xs transition-[height,opacity]"
+                  style={{
+                    height: `${Math.max((a.events / maxEvents) * 100, a.events > 0 ? 28 : 16)}%`,
+                    backgroundColor: a.events > 0 ? "var(--accent)" : "var(--bg-well)",
+                    opacity: a.events > 0 ? 0.85 : 1,
+                  }}
+                />
+              ))}
+            </div>
+            <div className="text-xs mt-1" style={{ color: "var(--fg-2)" }}>
+              14 days
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <CharacterDeck targets={targets} autoKnown={autoKnown} goal={coverage.goal} />
       </section>
     </main>
   );

@@ -4,17 +4,13 @@ import { desc } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { texts } from "@/lib/schema";
 import { gradeAllTexts } from "@/lib/grade";
-import AddTextForm from "./add-text-form";
+import { estimateReadMinutes } from "@/lib/difficulty";
+import { IconArrowEast, IconBook } from "@/components/solace-icons";
+import { DifficultyBars } from "@/components/visual-meters";
+import AddTextDialog from "./add-text-dialog";
 import DeleteTextButton from "./delete-text-button";
 
 export const metadata = { title: "Library" };
-
-function difficultyDotColor(pct: number): string {
-  if (pct === 0) return "var(--status-ok)";
-  if (pct <= 10) return "var(--accent)";
-  if (pct <= 25) return "var(--status-warn)";
-  return "var(--status-err)";
-}
 
 export default async function LibraryPage() {
   await connection();
@@ -33,84 +29,71 @@ export default async function LibraryPage() {
   const grades = new Map(gradeAllTexts().map((g) => [g.id, g.grade]));
 
   return (
-    <main className="timmy-main timmy-shell max-w-4xl space-y-10">
-      <section className="space-y-4">
-        <div>
+    <main className="timmy-main timmy-shell page-shell max-w-4xl">
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-baseline gap-2.5 min-w-0">
           <h1 className="font-display text-2xl sm:text-3xl font-normal tracking-tight">
-            Add Chinese text
+            Library
           </h1>
-          <p className="text-sm mt-1" style={{ color: "var(--fg-2)" }}>
-            Paste any Mandarin story, article, or dialogue. Words are split automatically with pinyin and tap-to-translate.
-          </p>
-        </div>
-        <div className="timmy-card">
-          <AddTextForm />
-        </div>
-      </section>
-
-      <section className="space-y-3">
-        <div className="flex items-baseline justify-between gap-2">
-          <h2 className="font-display text-xl font-normal tracking-tight">
-            Your library
-          </h2>
-          <span className="text-xs tabular-nums" style={{ color: "var(--fg-2)" }}>
-            {rows.length} {rows.length === 1 ? "text" : "texts"}
+          <span className="text-xs sm:text-sm tabular-nums" style={{ color: "var(--fg-2)" }}>
+            {rows.length}
           </span>
         </div>
+        <AddTextDialog />
+      </div>
 
-        {rows.length === 0 ? (
-          <div className="timmy-empty-well space-y-2">
-            <p className="text-sm" style={{ color: "var(--fg-1)" }}>
-              No texts yet. Paste one above, or run{" "}
-              <code
-                className="text-xs rounded px-1.5 py-0.5"
-                style={{ backgroundColor: "var(--bg-well)", fontFamily: "var(--font-mono)" }}
+      {rows.length === 0 ? (
+        <div className="timmy-empty-well flex flex-col items-center gap-3 py-10">
+          <IconBook size={32} style={{ color: "var(--accent)" }} />
+          <p className="text-sm font-medium" style={{ color: "var(--fg-0)" }}>
+            No stories yet
+          </p>
+          <AddTextDialog />
+        </div>
+      ) : (
+        <ul className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          {rows.map((t) => {
+            const grade = grades.get(t.id);
+            const pctNew = grade?.pctUnknown ?? 0;
+            return (
+              <li
+                key={t.id}
+                className="timmy-card timmy-card-interactive flex items-stretch gap-1"
+                style={{ padding: 0 }}
               >
-                npm run db:seed
-              </code>{" "}
-              for starter texts.
-            </p>
-          </div>
-        ) : (
-          <ul className="timmy-list-card">
-            {rows.map((t) => {
-              const grade = grades.get(t.id);
-              const pctNew = grade?.pctUnknown ?? 0;
-              return (
-                <li
-                  key={t.id}
-                  className="timmy-list-row timmy-list-row-interactive flex items-center gap-3 px-4 sm:px-5 py-3.5"
+                <Link
+                  href={`/read/${t.id}`}
+                  className="flex-1 min-w-0 flex flex-col justify-between gap-2.5 p-3.5 sm:p-4 group"
                 >
-                  <Link href={`/read/${t.id}`} className="flex-1 min-w-0 group">
-                    <span className="font-hanzi block truncate text-base font-medium group-hover:underline underline-offset-4">
-                      {t.title}
+                  <span className="font-hanzi block truncate text-lg font-semibold leading-snug group-hover:underline underline-offset-4">
+                    {t.title}
+                  </span>
+                  <span
+                    className="flex items-center justify-between gap-3 pt-2 text-xs tabular-nums"
+                    style={{
+                      color: "var(--fg-2)",
+                      borderTop: "1px solid var(--border-subtle)",
+                    }}
+                  >
+                    <span className="flex items-center gap-3">
+                      <DifficultyBars pctUnknown={pctNew} />
+                      <span>{estimateReadMinutes(t.hanziCount)}</span>
                     </span>
-                    <span
-                      className="block text-xs mt-0.5 tabular-nums"
-                      style={{ color: "var(--fg-2)" }}
-                    >
-                      {t.hanziCount} characters, {new Date(t.createdAt).toLocaleDateString()}
-                    </span>
-                  </Link>
-                  {grade && (
-                    <span
-                      title={`${grade.unknownChars.length} unfamiliar of ${grade.distinctHanzi} distinct chars`}
-                      className="timmy-status-pill shrink-0"
-                    >
-                      <span
-                        className="timmy-status-dot"
-                        style={{ backgroundColor: difficultyDotColor(pctNew) }}
-                      />
-                      <span>{pctNew === 0 ? "Ready to read" : `${pctNew}% new words`}</span>
-                    </span>
-                  )}
+                    <IconArrowEast
+                      size={16}
+                      className="shrink-0 timmy-nav-arrow-east transition-transform group-hover:translate-x-1"
+                      style={{ color: "var(--accent)" }}
+                    />
+                  </span>
+                </Link>
+                <div className="pt-2 pr-2 shrink-0">
                   <DeleteTextButton id={t.id} title={t.title} />
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </section>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
     </main>
   );
 }

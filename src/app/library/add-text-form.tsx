@@ -2,8 +2,9 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { IconArrowEast, IconUpload } from "@/components/solace-icons";
 
-export default function AddTextForm() {
+export default function AddTextForm({ onSuccess }: { onSuccess?: () => void }) {
   const router = useRouter();
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
@@ -21,7 +22,7 @@ export default function AddTextForm() {
       }
       setError(null);
     } catch {
-      setError("Could not read that file (use UTF-8 .txt)");
+      setError("Could not read file (.txt)");
     }
     e.target.value = "";
   }
@@ -30,7 +31,7 @@ export default function AddTextForm() {
     e.preventDefault();
     setError(null);
     if (!body.trim()) {
-      setError("Paste some Chinese text first");
+      setError("Paste Chinese text first");
       return;
     }
     setBusy(true);
@@ -45,6 +46,7 @@ export default function AddTextForm() {
         throw new Error(data.error ?? `HTTP ${res.status}`);
       }
       const data = (await res.json()) as { id: number };
+      onSuccess?.();
       router.push(`/read/${data.id}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to save");
@@ -53,69 +55,46 @@ export default function AddTextForm() {
   }
 
   return (
-    <form onSubmit={submit} className="space-y-4">
+    <form onSubmit={submit} className="space-y-3.5">
       <div className="grid gap-1.5">
         <label htmlFor="text-title" className="text-sm font-medium" style={{ color: "var(--fg-0)" }}>
-          Title <span className="font-normal" style={{ color: "var(--fg-2)" }}>(optional)</span>
+          Title
         </label>
         <input
           id="text-title"
           type="text"
           value={title}
           onChange={(e) => setTitle(e.target.value)}
-          placeholder="Short story or article title"
-          className="timmy-input text-sm"
+          placeholder="Optional title"
+          className="timmy-input text-base sm:text-sm"
         />
       </div>
 
       <div className="grid gap-1.5">
         <label htmlFor="text-body" className="text-sm font-medium" style={{ color: "var(--fg-0)" }}>
-          Chinese passage
+          Text
         </label>
         <textarea
           id="text-body"
           value={body}
           onChange={(e) => setBody(e.target.value)}
-          placeholder="Paste Mandarin text here (one paragraph per line)..."
-          rows={7}
+          placeholder="Paste Mandarin text here..."
+          rows={5}
           aria-describedby={error ? "add-text-error" : undefined}
-          className="timmy-textarea font-hanzi"
+          className="timmy-textarea font-hanzi text-base sm:text-sm"
         />
       </div>
 
       {error && (
-        <p id="add-text-error" role="alert" className="timmy-alert-err">
+        <p id="add-text-error" role="alert" className="timmy-alert-err text-xs">
           {error}
         </p>
       )}
 
-      <div className="flex flex-wrap items-center gap-3 pt-1">
-        <button
-          type="submit"
-          disabled={busy}
-          className="timmy-btn timmy-btn-primary"
-        >
-          <span>{busy ? "Preparing text…" : "Open in reader"}</span>
-          <svg
-            width="16"
-            height="16"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-            className="timmy-btn-trailing-arrow"
-          >
-            <circle cx="6.5" cy="12" r="1.8" fill="currentColor" fillOpacity="0.24" stroke="none" />
-            <path d="M7.5 12h10.25" />
-            <path d="M13.5 7.75C15.1 9.6 16.7 11 18.25 12c-1.55 1-3.15 2.4-4.75 4.25" />
-          </svg>
-        </button>
-
-        <label className="timmy-btn timmy-btn-secondary">
-          <span>Upload .txt file</span>
+      <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+        <label className="timmy-btn timmy-btn-secondary cursor-pointer">
+          <IconUpload size={16} />
+          <span>Upload .txt</span>
           <input
             type="file"
             accept=".txt,text/plain"
@@ -123,6 +102,15 @@ export default function AddTextForm() {
             className="hidden"
           />
         </label>
+
+        <button
+          type="submit"
+          disabled={busy}
+          className="timmy-btn timmy-btn-primary"
+        >
+          <span>{busy ? "Opening…" : "Open"}</span>
+          <IconArrowEast size={16} className="timmy-btn-trailing-arrow" />
+        </button>
       </div>
     </form>
   );

@@ -3,21 +3,34 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import {
+  IconBook,
+  IconCards,
+  IconDaybook,
+  IconFaders,
+  IconHorizon,
+} from "./solace-icons";
+
+interface DockHTMLElement extends HTMLElement {
+  _timmyDock?: {
+    previewTo?: (el: HTMLElement) => void;
+  };
+}
 
 const NAV_ITEMS = [
-  { href: "/", label: "Home" },
-  { href: "/library", label: "Library" },
-  { href: "/vocab", label: "Vocab" },
-  { href: "/review", label: "Review", hasDueBadge: true },
-  { href: "/settings", label: "Settings" },
+  { href: "/", label: "Home", Icon: IconHorizon },
+  { href: "/library", label: "Library", Icon: IconBook },
+  { href: "/vocab", label: "Vocab", Icon: IconDaybook },
+  { href: "/review", label: "Review", hasDueBadge: true, Icon: IconCards },
+  { href: "/settings", label: "Settings", Icon: IconFaders },
 ];
 
-const THEMES = [
-  { id: "morning-fjord", label: "Morning Fjord", dot: "#185d78" },
-  { id: "apricot-sun", label: "Apricot Sun", dot: "#a83238" },
-  { id: "sage-pavilion", label: "Sage Pavilion", dot: "#964228" },
-  { id: "velvet-orbit", label: "Velvet Orbit", dot: "#d9a464" },
-  { id: "cassette-lounge", label: "Cassette Lounge", dot: "#8dc2b3" },
+export const THEMES = [
+  { id: "morning-fjord", label: "Morning Fjord", canvas: "#edf3f2", dot: "#185d78" },
+  { id: "apricot-sun", label: "Apricot Sun", canvas: "#fbe4cc", dot: "#a83238" },
+  { id: "sage-pavilion", label: "Sage Pavilion", canvas: "#eaf0ea", dot: "#964228" },
+  { id: "velvet-orbit", label: "Velvet Orbit", canvas: "#161b22", dot: "#d9a464" },
+  { id: "cassette-lounge", label: "Cassette Lounge", canvas: "#1b1724", dot: "#8dc2b3" },
 ];
 
 export function TimmyRuntime() {
@@ -70,12 +83,10 @@ export function ThemeSwitcherButton() {
       onClick={cycleTheme}
       title={`Theme: ${currentThemeObj.label} (click to switch)`}
       aria-label={`Switch theme, current is ${currentThemeObj.label}`}
-      className="timmy-btn timmy-btn-ghost timmy-btn-sm shrink-0"
+      className="timmy-btn timmy-btn-ghost shrink-0 w-11 md:w-auto px-0 md:px-3 min-h-[44px] min-w-[44px]"
       style={{
         backgroundColor: "var(--glass-well)",
         border: "1px solid var(--border-subtle)",
-        minHeight: "36px",
-        paddingInline: "0.625rem",
       }}
     >
       <span
@@ -86,11 +97,16 @@ export function ThemeSwitcherButton() {
         }}
         aria-hidden="true"
       />
-      <span className="text-xs font-medium" style={{ color: "var(--fg-1)" }}>
+      <span className="hidden md:inline text-xs font-medium" style={{ color: "var(--fg-1)" }}>
         {currentThemeObj.label}
       </span>
     </button>
   );
+}
+
+function previewDockTo(el: HTMLElement) {
+  const dock = el.closest("[data-timmy-dock], .timmy-pill-dock") as DockHTMLElement | null;
+  dock?._timmyDock?.previewTo?.(el);
 }
 
 export function TimmyHeaderNav({ dueBadge }: { dueBadge: React.ReactNode }) {
@@ -99,22 +115,60 @@ export function TimmyHeaderNav({ dueBadge }: { dueBadge: React.ReactNode }) {
   return (
     <nav
       aria-label="Primary navigation"
-      className="timmy-pill-dock w-full sm:w-auto justify-between sm:justify-start overflow-x-auto no-scrollbar"
+      className="timmy-pill-dock timmy-header-nav justify-start overflow-x-auto no-scrollbar"
     >
-      {NAV_ITEMS.map((item) => {
+      {NAV_ITEMS.map(({ href, label, hasDueBadge, Icon }) => {
         const isActive =
-          item.href === "/"
+          href === "/"
             ? pathname === "/"
-            : pathname === item.href || pathname.startsWith(`${item.href}/`);
+            : pathname === href || pathname.startsWith(`${href}/`);
         return (
           <Link
-            key={item.href}
-            href={item.href}
+            key={href}
+            href={href}
             aria-current={isActive ? "page" : undefined}
-            className="timmy-pill-tab text-xs sm:text-sm px-2.5 sm:px-3.5"
+            onClick={(e) => previewDockTo(e.currentTarget)}
+            className="timmy-pill-tab justify-center text-sm px-2.5"
           >
-            <span>{item.label}</span>
-            {item.hasDueBadge ? dueBadge : null}
+            <Icon size={15} />
+            <span>{label}</span>
+            {hasDueBadge ? dueBadge : null}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
+
+export function TimmyBottomNav({ dueBadge }: { dueBadge: React.ReactNode }) {
+  const pathname = usePathname();
+
+  return (
+    <nav
+      aria-label="Mobile navigation"
+      className="timmy-bottom-nav"
+      data-timmy-dock="true"
+    >
+      {NAV_ITEMS.map(({ href, label, hasDueBadge, Icon }) => {
+        const isActive =
+          href === "/"
+            ? pathname === "/"
+            : pathname === href || pathname.startsWith(`${href}/`);
+        return (
+          <Link
+            key={href}
+            href={href}
+            aria-current={isActive ? "page" : undefined}
+            onClick={(e) => previewDockTo(e.currentTarget)}
+            className={isActive ? "timmy-bottom-nav-item is-active" : "timmy-bottom-nav-item"}
+          >
+            <span className="relative inline-flex items-center justify-center">
+              <Icon size={18} />
+              {hasDueBadge ? (
+                <span className="absolute -top-1.5 -right-3">{dueBadge}</span>
+              ) : null}
+            </span>
+            <span>{label}</span>
           </Link>
         );
       })}

@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { IconClose } from "@/components/solace-icons";
 
 export default function DeleteTextButton({ id, title }: { id: number; title?: string }) {
   const router = useRouter();
@@ -34,23 +35,10 @@ export default function DeleteTextButton({ id, title }: { id: number; title?: st
         onClick={() => setOpen(true)}
         disabled={busy}
         aria-label={`Delete ${title ?? "text"}`}
-        className="timmy-btn timmy-btn-ghost timmy-btn-sm shrink-0"
+        className="timmy-btn timmy-btn-ghost shrink-0 w-11 h-11 min-w-[44px] min-h-[44px] px-0"
         style={{ color: "var(--fg-2)" }}
       >
-        <svg
-          width="15"
-          height="15"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.6"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-        >
-          <path d="M6.75 6.75 17.25 17.25" />
-          <path d="M17.25 6.75 6.75 17.25" />
-        </svg>
+        <IconClose size={15} />
       </button>
 
       <dialog
@@ -59,25 +47,20 @@ export default function DeleteTextButton({ id, title }: { id: number; title?: st
         onClose={() => setOpen(false)}
         aria-labelledby={`delete-title-${id}`}
       >
-        <div className="p-6 space-y-4">
+        <div className="p-5 sm:p-6 space-y-4">
+          <div className="timmy-sheet-handle" aria-hidden="true" />
           <div className="space-y-1">
             <h3 id={`delete-title-${id}`} className="font-display text-xl font-normal">
-              Delete this text?
-            </h3>
-            <p className="text-sm" style={{ color: "var(--fg-2)" }}>
+              Delete{" "}
               {title ? (
-                <>
-                  <span className="font-hanzi font-medium" style={{ color: "var(--fg-0)" }}>
-                    {title}
-                  </span>{" "}
-                  will be removed from your library.
-                </>
+                <span className="font-hanzi font-medium">{title}</span>
               ) : (
-                "This passage will be removed from your library."
+                "this text"
               )}
-            </p>
+              ?
+            </h3>
           </div>
-          <div className="flex items-center justify-end gap-2.5 pt-2">
+          <div className="flex items-center justify-end gap-2.5 pt-1">
             <button
               type="button"
               onClick={() => setOpen(false)}
@@ -92,7 +75,7 @@ export default function DeleteTextButton({ id, title }: { id: number; title?: st
               disabled={busy}
               className="timmy-btn timmy-btn-destructive"
             >
-              {busy ? "Deleting…" : "Delete text"}
+              {busy ? "Deleting…" : "Delete"}
             </button>
           </div>
         </div>

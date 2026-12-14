@@ -1,22 +1,23 @@
-/* Timmy's Touch v5.3.0: Turnkey Physical UX Runtime (timmy-ui.js)
-   Auto-upgrades pages, routes, tabs/docks, sliders, dropdowns, modals, checklists, details,
-   theme switches, and toasts with spring choreography and zero extra dependencies. */
+/* Timmy's Touch v6.4.1: GPU-Light, Dramatic Physical UX Runtime (timmy-ui.js)
+   Auto-upgrades pages, routes, tabs/docks, GPU sliders, dropdowns, modals, checklists, details,
+   theme switches, FLIP lists, auto-hide navbars, predictive back, and toasts. */
 (() => {
   const root = document.documentElement;
   const reducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const finePointerQuery = window.matchMedia("(hover: hover) and (pointer: fine)");
   const NAME_PREFIX = "timmy-nav:";
   const THEME_KEY = "timmy-theme";
   const CUSTOM_KEY = "timmy-custom-seeds";
   const DIR_KEY = "timmy-nav-dir";
   const TS_KEY = "timmy-nav-ts";
 
-  const PAGE_EXIT_MS = 130;
-  const PAGE_ENTER_MS = 320;
-  const PANEL_OUT_MS = 125;
-  const PANEL_IN_MS = 310;
-  const PANEL_IN_DELAY_MS = 45;
+  const PAGE_EXIT_MS = 115;
+  const PAGE_ENTER_MS = 360;
+  const PANEL_OUT_MS = 140;
+  const PANEL_IN_MS = 280;
+  const PANEL_IN_DELAY_MS = 75;
   const SINGLE_OUT_MS = 95;
-  const DIALOG_EXIT_MS = 215;
+  const DIALOG_EXIT_MS = 185;
 
   const selectValueDesc = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value");
   const selectIndexDesc = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "selectedIndex");
@@ -32,6 +33,9 @@
   let activeSelectInstance = null;
   let selectUid = 0;
   let observer = null;
+  let customBackHandler = null;
+  let isReplayingBack = false;
+  const backHistory = [];
 
   const CHEVRON_SVG =
     '<svg class="timmy-dropdown-chevron" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
@@ -47,6 +51,12 @@
   function isReducedMotion() {
     return reducedMotionQuery.matches || root.classList.contains("timmy-no-transitions");
   }
+
+  function syncReducedMotionAttr() {
+    root.dataset.reducedMotion = isReducedMotion() ? "true" : "false";
+  }
+  syncReducedMotionAttr();
+  reducedMotionQuery.addEventListener?.("change", syncReducedMotionAttr);
 
   /* ------------------------------------------------------------------------
      State Continuity (Theme & Direction across HTML redirects)
@@ -322,6 +332,7 @@
     if (!state) return;
     state.outAnim?.cancel();
     state.inAnim?.cancel();
+    state.heightAnim?.cancel();
     state.flipAnims?.forEach((a) => a.cancel());
     if (state.pendingMutate) {
       const fn = state.pendingMutate;
@@ -400,7 +411,14 @@
 
     if (isReducedMotion() || !stageEl || typeof stageEl.animate !== "function") {
       mutateFn();
-      requestAnimationFrame(() => resyncUnpositionedDocks(stageEl || document));
+      if (stageEl && typeof stageEl.animate === "function") {
+        const panel = findVisibleDirectPanel(stageEl) || stageEl;
+        panel.animate([{ opacity: 0.45 }, { opacity: 1 }], { duration: 130, easing: "ease-out" });
+      }
+      requestAnimationFrame(() => {
+        resyncUnpositionedDocks(stageEl || document);
+        upgradeReveals(stageEl || document);
+      });
       delete root.dataset.timmySwapping;
       finishProgress();
       return;
@@ -409,20 +427,24 @@
     const prevPanel = findVisibleDirectPanel(stageEl);
     let prevMetrics = null;
     if (prevPanel) {
+      const prevRect = prevPanel.getBoundingClientRect();
+      const stageRect = stageEl.getBoundingClientRect();
       prevMetrics = {
-        top: prevPanel.offsetTop,
-        left: prevPanel.offsetLeft,
-        width: prevPanel.offsetWidth,
+        relTop: prevRect.top - stageRect.top,
+        relLeft: prevRect.left - stageRect.left,
+        width: prevRect.width,
+        prevStageH: stageRect.height,
         display: getComputedStyle(prevPanel).display,
         prevCss: prevPanel.style.cssText
       };
     }
 
-    const outX = dir === "back" ? "10px" : "-10px";
-    const inX = dir === "back" ? "-14px" : "14px";
+    const outX = dir === "back" ? "14px" : "-14px";
+    const inX = dir === "back" ? "-18px" : "18px";
     const swapState = {
       outAnim: null,
       inAnim: null,
+      heightAnim: null,
       flipAnims: [],
       pendingMutate: null,
       restorePrev: null,
@@ -439,41 +461,70 @@
     };
 
     if (prevPanel && prevMetrics && prevMetrics.width > 0) {
-      const beforeSiblings = captureFollowingSiblings(stageEl);
       root.dataset.timmySwapping = "true";
       mutateFn();
       const nextPanel = findVisibleDirectPanel(stageEl);
 
       if (nextPanel && prevPanel !== nextPanel) {
-        playSiblingFlips(beforeSiblings, swapState);
-
+        const nextStageH = stageEl.getBoundingClientRect().height;
         const stageWasStatic = getComputedStyle(stageEl).position === "static";
         const prevStagePos = stageEl.style.position;
+        const prevStageOverflow = stageEl.style.overflow;
+        const prevStageHeight = stageEl.style.height;
+
         if (stageWasStatic) {
           stageEl.style.position = "relative";
-          swapState.restoreStage = () => {
-            stageEl.style.position = prevStagePos;
+        }
+        stageEl.style.overflow = "hidden";
+        swapState.restoreStage = () => {
+          if (stageWasStatic) stageEl.style.position = prevStagePos;
+          stageEl.style.overflow = prevStageOverflow;
+          stageEl.style.height = prevStageHeight;
+        };
+
+        if (Math.abs(nextStageH - prevMetrics.prevStageH) > 2) {
+          const hAnim = stageEl.animate(
+            [
+              { height: `${prevMetrics.prevStageH.toFixed(1)}px` },
+              { height: `${nextStageH.toFixed(1)}px` }
+            ],
+            {
+              duration: PANEL_IN_MS + PANEL_IN_DELAY_MS,
+              easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+              fill: "forwards"
+            }
+          );
+          swapState.heightAnim = hAnim;
+          hAnim.onfinish = () => {
+            hAnim.cancel();
+            stageEl.style.height = prevStageHeight;
           };
         }
 
+        prevPanel.dataset.timmySwappingOut = "true";
         prevPanel.style.position = "absolute";
-        prevPanel.style.top = `${prevMetrics.top}px`;
-        prevPanel.style.left = `${prevMetrics.left}px`;
-        prevPanel.style.width = `${prevMetrics.width}px`;
+        prevPanel.style.top = `${prevMetrics.relTop.toFixed(1)}px`;
+        prevPanel.style.left = `${prevMetrics.relLeft.toFixed(1)}px`;
+        prevPanel.style.width = `${prevMetrics.width.toFixed(1)}px`;
+        prevPanel.style.margin = "0";
         prevPanel.style.display = prevMetrics.display || "block";
         prevPanel.style.pointerEvents = "none";
         prevPanel.style.zIndex = "0";
         const prevPanelRef = prevPanel;
         swapState.restorePrev = () => {
+          delete prevPanelRef.dataset.timmySwappingOut;
           prevPanelRef.style.cssText = prevMetrics.prevCss;
         };
+
+        prevPanel.style.willChange = "transform, opacity";
+        nextPanel.style.willChange = "transform, opacity";
 
         const outAnim = prevPanel.animate(
           [
             { opacity: 1, transform: "translate3d(0, 0, 0)" },
             { opacity: 0, transform: `translate3d(${outX}, 0, 0)` }
           ],
-          { duration: PANEL_OUT_MS, easing: "cubic-bezier(0.25, 1, 0.5, 1)", fill: "forwards" }
+          { duration: PANEL_OUT_MS, easing: "cubic-bezier(0.32, 0, 0.2, 1)", fill: "forwards" }
         );
         swapState.outAnim = outAnim;
         outAnim.onfinish = () => {
@@ -484,8 +535,8 @@
 
         const inAnim = nextPanel.animate(
           [
-            { opacity: 0, transform: `translate3d(${inX}, 0, 0)` },
-            { opacity: 1, transform: "translate3d(0, 0, 0)" }
+            { opacity: 0, transform: `translate3d(${inX}, 0, 0) scale(0.992)` },
+            { opacity: 1, transform: "translate3d(0, 0, 0) scale(1)" }
           ],
           {
             duration: PANEL_IN_MS,
@@ -497,34 +548,50 @@
         swapState.inAnim = inAnim;
         inAnim.onfinish = () => {
           inAnim.cancel();
+          nextPanel.style.willChange = "auto";
+          swapState.heightAnim?.cancel();
           swapState.restoreStage?.();
           swapState.restoreStage = null;
           finalize();
         };
         inAnim.oncancel = () => {
+          nextPanel.style.willChange = "auto";
+          swapState.heightAnim?.cancel();
           swapState.restorePrev?.();
           swapState.restorePrev = null;
           swapState.restoreStage?.();
           swapState.restoreStage = null;
         };
-        requestAnimationFrame(() => resyncUnpositionedDocks(stageEl));
+        requestAnimationFrame(() => {
+          resyncUnpositionedDocks(stageEl);
+          upgradeReveals(nextPanel);
+        });
         return;
       }
 
       // Single visible panel mutated in place
+      const panelCount = stageEl.querySelectorAll(":scope > [role='tabpanel'], :scope > .timmy-view, :scope > [data-timmy-view], :scope > .tab-panel").length;
+      if (nextPanel && prevPanel === nextPanel && panelCount > 1) {
+        finalize();
+        return;
+      }
+      const beforeSiblings = captureFollowingSiblings(stageEl);
       playSiblingFlips(beforeSiblings, swapState);
       const targetEl = nextPanel || stageEl;
       const inAnim = targetEl.animate(
         [
-          { opacity: 0, transform: `translate3d(${inX}, 0, 0)` },
-          { opacity: 1, transform: "translate3d(0, 0, 0)" }
+          { opacity: 0, transform: `translate3d(${inX}, 0, 0) scale(0.985)` },
+          { opacity: 1, transform: "translate3d(0, 0, 0) scale(1)" }
         ],
-        { duration: 290, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }
+        { duration: 320, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }
       );
       swapState.inAnim = inAnim;
       inAnim.onfinish = finalize;
       inAnim.oncancel = finalize;
-      requestAnimationFrame(() => resyncUnpositionedDocks(stageEl));
+      requestAnimationFrame(() => {
+        resyncUnpositionedDocks(stageEl);
+        upgradeReveals(targetEl);
+      });
       return;
     }
 
@@ -588,6 +655,7 @@
       root.style.setProperty("--theme-r", `${maxR}px`);
       root.dataset.vtKind = "theme";
       const vt = document.startViewTransition(commit);
+      confirm(originEl);
       vt.finished.finally(() => {
         delete root.dataset.vtKind;
       });
@@ -597,8 +665,76 @@
   }
 
   /* ------------------------------------------------------------------------
-     Frosted Glass Toast Viewport (aria-live)
+     FLIP List Transitions, Micro-Feedback (shake / confirm), & Frosted Toasts
      ------------------------------------------------------------------------ */
+  function flip(container, mutateFn, opts = {}) {
+    if (!container || typeof mutateFn !== "function") return;
+    if (isReducedMotion() || typeof Element.prototype.animate !== "function") {
+      mutateFn();
+      return;
+    }
+    const sel = opts.selector || ":scope > *";
+    const dur = opts.duration || 360;
+    const before = new Map();
+    container.querySelectorAll(sel).forEach((el) => {
+      const r = el.getBoundingClientRect();
+      if (r.width > 0 || r.height > 0) before.set(el, r);
+    });
+    mutateFn();
+    before.forEach((prevRect, el) => {
+      if (!el.isConnected) return;
+      const nextRect = el.getBoundingClientRect();
+      const dx = prevRect.left - nextRect.left;
+      const dy = prevRect.top - nextRect.top;
+      if (Math.abs(dx) > 1 || Math.abs(dy) > 1) {
+        el.animate(
+          [
+            { transform: `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0)` },
+            { transform: "translate3d(0, 0, 0)" }
+          ],
+          { duration: dur, easing: "cubic-bezier(0.22, 1.14, 0.36, 1)" }
+        );
+      }
+    });
+  }
+
+  function shake(el) {
+    if (!el || typeof el.animate !== "function") return;
+    window.clearTimeout(el._timmyShakeTimer);
+    el.classList.add("timmy-is-shaking");
+    el._timmyShakeTimer = window.setTimeout(() => {
+      el.classList.remove("timmy-is-shaking");
+    }, 440);
+    if (isReducedMotion()) {
+      el.animate([{ opacity: 0.72 }, { opacity: 1 }], { duration: 180, easing: "ease-out" });
+      return;
+    }
+    el.animate(
+      [
+        { transform: "translate3d(0, 0, 0) rotate(0deg)" },
+        { transform: "translate3d(-11px, 0, 0) rotate(-1.2deg)" },
+        { transform: "translate3d(9px, 0, 0) rotate(1deg)" },
+        { transform: "translate3d(-6px, 0, 0) rotate(-0.6deg)" },
+        { transform: "translate3d(3.5px, 0, 0) rotate(0.3deg)" },
+        { transform: "translate3d(0, 0, 0) rotate(0deg)" }
+      ],
+      { duration: 360, easing: "ease-in-out" }
+    );
+  }
+
+  function confirm(el) {
+    if (!el || typeof el.animate !== "function" || isReducedMotion()) return;
+    el.animate(
+      [
+        { transform: "scale(1)" },
+        { transform: "scale(1.12, 0.94)" },
+        { transform: "scale(0.96, 1.06)" },
+        { transform: "scale(1)" }
+      ],
+      { duration: 380, easing: "cubic-bezier(0.22, 1.15, 0.36, 1)" }
+    );
+  }
+
   function toast(message) {
     if (!message || !document.body) return null;
     let viewport = document.getElementById("toast-viewport") || document.querySelector(".timmy-toast-viewport");
@@ -610,17 +746,21 @@
       viewport.setAttribute("aria-atomic", "true");
       document.body.appendChild(viewport);
     }
-    while (viewport.children.length >= 3) {
-      viewport.firstElementChild?.remove();
-    }
     const el = document.createElement("div");
     el.className = "timmy-toast timmy-frosted-glass";
     el.textContent = message;
-    viewport.appendChild(el);
+    flip(viewport, () => {
+      while (viewport.children.length >= 3) {
+        viewport.firstElementChild?.remove();
+      }
+      viewport.appendChild(el);
+    }, { duration: 300 });
     window.setTimeout(() => {
       el.classList.add("is-leaving");
-      window.setTimeout(() => el.remove(), 220);
-    }, 2200);
+      window.setTimeout(() => {
+        flip(viewport, () => el.remove(), { duration: 260 });
+      }, 170);
+    }, 2300);
     return el;
   }
 
@@ -661,10 +801,10 @@
     }
     ensureRaisedChildren();
 
-    const K_POS = 380;
-    const C_POS = 28;
-    const K_JELLY = 480;
-    const C_JELLY = 27;
+    const K_POS = 420;
+    const C_POS = 23;
+    const K_JELLY = 460;
+    const C_JELLY = 20;
 
     let curX = null;
     let curY = null;
@@ -724,14 +864,14 @@
       const speedX = Math.min(1, absVx / 900);
       const speedY = Math.min(1, absVy / 720);
 
-      let sx = 1 + pressAmt * 0.055;
-      let sy = 1 - pressAmt * 0.075;
+      let sx = 1 + pressAmt * 0.085;
+      let sy = 1 - pressAmt * 0.115;
       if (horizDom && speedX > 0.01) {
-        sx += speedX * 0.105;
-        sy -= speedX * 0.06;
+        sx += speedX * 0.22;
+        sy -= speedX * 0.13;
       } else if (!horizDom && speedY > 0.01) {
-        sy += speedY * 0.105;
-        sx -= speedY * 0.06;
+        sy += speedY * 0.22;
+        sx -= speedY * 0.13;
       }
 
       paintPill(curX, curY, curW, curH, sx, sy);
@@ -766,9 +906,10 @@
           curY,
           curW,
           curH,
-          1 + pressAmt * 0.055,
-          1 - pressAmt * 0.075
+          1 + pressAmt * 0.085,
+          1 - pressAmt * 0.115
         );
+        indicator.style.willChange = "auto";
         return;
       }
       rafId = requestAnimationFrame(stepDockSpring);
@@ -777,6 +918,7 @@
     function kickDockSpring() {
       if (!rafId) {
         lastTs = 0;
+        indicator.style.willChange = "transform";
         rafId = requestAnimationFrame(stepDockSpring);
       }
     }
@@ -871,13 +1013,14 @@
     dockEl.addEventListener("pointerdown", (e) => {
       const btn = e.target?.closest?.("button, a, [role='tab']");
       if (!btn || !dockEl.contains(btn) || btn === indicator || btn.disabled) return;
+      if (btn.matches(activeSelector)) return;
       if (isReducedMotion() || curX === null) return;
       pressTarget = 1;
       const btnX = btn.offsetLeft;
       const diffX = btnX - curX;
       if (Math.abs(diffX) > 4) {
-        const lean = Math.max(-6, Math.min(6, Math.sign(diffX) * Math.min(6, Math.abs(diffX) * 0.08)));
-        velX += lean * 18;
+        const lean = Math.max(-10, Math.min(10, Math.sign(diffX) * Math.min(10, Math.abs(diffX) * 0.12)));
+        velX += lean * 26;
       }
       kickDockSpring();
     });
@@ -991,6 +1134,10 @@
       wrap = document.createElement("span");
       wrap.className = "timmy-slider";
       wrap.dataset.timmySliderAuto = "true";
+      inputEl.parentNode.insertBefore(wrap, inputEl);
+      wrap.appendChild(inputEl);
+    }
+    if (wrap && !wrap.querySelector(".timmy-slider-stage")) {
       const stage = document.createElement("span");
       stage.className = "timmy-slider-stage";
       stage.setAttribute("aria-hidden", "true");
@@ -998,13 +1145,23 @@
         '<span class="timmy-slider-track"><span class="timmy-slider-fill"></span></span>' +
         '<span class="timmy-slider-thumb"></span>' +
         '<span class="timmy-slider-bubble"></span>';
-      inputEl.parentNode.insertBefore(wrap, inputEl);
-      wrap.appendChild(stage);
-      wrap.appendChild(inputEl);
+      wrap.insertBefore(stage, inputEl);
     }
 
+    const stageEl = wrap?.querySelector(".timmy-slider-stage");
+    const fillEl = wrap?.querySelector(".timmy-slider-fill");
+    const thumbEl = wrap?.querySelector(".timmy-slider-thumb");
     const bubble = wrap?.querySelector(".timmy-slider-bubble");
     let config = { formatBubble: opts.formatBubble || null, onFrame: opts.onFrame || null };
+    let stageWidth = stageEl ? stageEl.getBoundingClientRect().width : 0;
+    let lastBubbleText = "";
+
+    if (stageEl && "ResizeObserver" in window) {
+      new ResizeObserver(() => {
+        stageWidth = stageEl.getBoundingClientRect().width;
+        paint(currentP, Number(inputEl.value), 1, 1, 0);
+      }).observe(stageEl);
+    }
 
     const min = () => Number(inputEl.min || 0);
     const max = () => Number(inputEl.max || 100);
@@ -1019,22 +1176,38 @@
     let rafId = 0;
     let lastTs = 0;
     let isDragging = false;
-    const STIFFNESS = 340;
-    const DAMPING = 21;
+    const STIFFNESS = 360;
+    const DAMPING = 17;
 
     function paint(p, rawVal, sx, sy, tiltDeg) {
+      const clamped = Math.max(0, Math.min(1, p));
       if (wrap) {
-        const clamped = Math.max(0, Math.min(1, p));
-        wrap.style.setProperty("--slider-p", p.toFixed(4));
-        wrap.style.setProperty("--slider-fill-p", clamped.toFixed(4));
-        wrap.style.setProperty("--thumb-sx", sx.toFixed(3));
-        wrap.style.setProperty("--thumb-sy", sy.toFixed(3));
-        wrap.style.setProperty("--bubble-tilt", `${tiltDeg.toFixed(1)}deg`);
+        if (stageWidth > 0 && thumbEl && fillEl) {
+          if (wrap.dataset.gpuSlider !== "true") wrap.dataset.gpuSlider = "true";
+          const px = p * stageWidth;
+          fillEl.style.transform = `scaleX(${clamped.toFixed(4)})`;
+          thumbEl.style.translate = `calc(${px.toFixed(2)}px - 50%) -50%`;
+          thumbEl.style.scale = `${sx.toFixed(3)} ${sy.toFixed(3)}`;
+          if (bubble) {
+            bubble.style.translate = `calc(${px.toFixed(2)}px - 50%) 0px`;
+            bubble.style.rotate = `${tiltDeg.toFixed(1)}deg`;
+          }
+        } else {
+          wrap.style.setProperty("--slider-p", p.toFixed(4));
+          wrap.style.setProperty("--slider-fill-p", clamped.toFixed(4));
+          wrap.style.setProperty("--thumb-sx", sx.toFixed(3));
+          wrap.style.setProperty("--thumb-sy", sy.toFixed(3));
+          wrap.style.setProperty("--bubble-tilt", `${tiltDeg.toFixed(1)}deg`);
+        }
       }
       if (bubble) {
-        bubble.textContent = config.formatBubble
+        const nextText = config.formatBubble
           ? config.formatBubble(rawVal, p)
           : defaultFormatBubble(inputEl, rawVal);
+        if (nextText !== lastBubbleText) {
+          lastBubbleText = nextText;
+          bubble.textContent = nextText;
+        }
       }
     }
 
@@ -1047,11 +1220,11 @@
 
       const span = max() - min();
       const springVal = min() + currentP * span;
-      const baseScale = isDragging ? 1.2 : 1;
+      const baseScale = isDragging ? 1.15 : 1;
       const speed = Math.min(1, Math.abs(velP) / 3.4);
-      const sx = baseScale + speed * 0.24;
-      const sy = baseScale - speed * 0.14;
-      const tilt = Math.max(-10, Math.min(10, -velP * 5.2));
+      const sx = baseScale + speed * 0.18;
+      const sy = baseScale - speed * 0.11;
+      const tilt = Math.max(-14, Math.min(14, -velP * 6.5));
 
       paint(currentP, springVal, sx, sy, tilt);
       config.onFrame?.(currentP, springVal, false);
@@ -1087,9 +1260,9 @@
     inputEl.addEventListener("pointerdown", () => {
       isDragging = true;
       wrap?.classList.add("is-dragging");
+      if (!stageWidth && stageEl) stageWidth = stageEl.getBoundingClientRect().width;
       if (!isReducedMotion()) {
-        wrap?.style.setProperty("--thumb-sx", "1.2");
-        wrap?.style.setProperty("--thumb-sy", "1.2");
+        paint(currentP, Number(inputEl.value), 1.15, 1.15, 0);
       }
     });
 
@@ -1263,6 +1436,57 @@
         if (outside) dialog.close();
       }
     });
+
+    /* Mobile Bottom Sheet swipe-down-to-dismiss (<= 640px) */
+    let sheetStartY = 0;
+    let sheetDy = 0;
+    let sheetDragging = false;
+
+    const startSheetDrag = (y, target) => {
+      if (window.innerWidth > 640 || !dialog.open || isClosing) return false;
+      const rect = dialog.getBoundingClientRect();
+      const inHandle = Boolean(target?.closest?.(".timmy-sheet-handle")) || y - rect.top <= 56;
+      if (!inHandle) return false;
+      sheetDragging = true;
+      sheetStartY = y;
+      sheetDy = 0;
+      dialog.style.transition = "none";
+      return true;
+    };
+
+    const moveSheetDrag = (y) => {
+      if (!sheetDragging) return;
+      sheetDy = Math.max(0, y - sheetStartY);
+      dialog.style.transform = `translate3d(0, ${sheetDy.toFixed(1)}px, 0)`;
+    };
+
+    const endSheetDrag = () => {
+      if (!sheetDragging) return;
+      sheetDragging = false;
+      dialog.style.transition = "";
+      dialog.style.transform = "";
+      if (sheetDy > 90) {
+        dialog.close();
+      }
+      sheetDy = 0;
+    };
+
+    dialog.addEventListener(
+      "touchstart",
+      (e) => {
+        if (e.touches.length === 1) startSheetDrag(e.touches[0].clientY, e.target);
+      },
+      { passive: true }
+    );
+    dialog.addEventListener(
+      "touchmove",
+      (e) => {
+        if (sheetDragging && e.touches.length === 1) moveSheetDrag(e.touches[0].clientY);
+      },
+      { passive: true }
+    );
+    dialog.addEventListener("touchend", endSheetDrag, { passive: true });
+    dialog.addEventListener("touchcancel", endSheetDrag, { passive: true });
 
     return dialog;
   }
@@ -1609,9 +1833,17 @@
         details.open = true;
         delete details.dataset.detailsClosing;
         const endH = `${details.scrollHeight}px`;
+        const bodyEl = details.querySelector(".timmy-details-body") || summary.nextElementSibling;
+        bodyEl?.animate?.(
+          [
+            { opacity: 0, transform: "translate3d(0, -14px, 0) scale(0.96)" },
+            { opacity: 1, transform: "translate3d(0, 0, 0) scale(1)" }
+          ],
+          { duration: 340, easing: "cubic-bezier(0.22, 1.08, 0.36, 1)" }
+        );
         anim = details.animate([{ height: startH }, { height: endH }], {
-          duration: 360,
-          easing: "cubic-bezier(0.22, 1, 0.36, 1)"
+          duration: 320,
+          easing: "cubic-bezier(0.22, 1.08, 0.36, 1)"
         });
         anim.onfinish = () => {
           anim = null;
@@ -1622,8 +1854,16 @@
         const startH = `${details.offsetHeight}px`;
         const endH = `${summary.offsetHeight}px`;
         details.dataset.detailsClosing = "true";
+        const bodyEl = details.querySelector(".timmy-details-body") || summary.nextElementSibling;
+        bodyEl?.animate?.(
+          [
+            { opacity: 1, transform: "translate3d(0, 0, 0) scale(1)" },
+            { opacity: 0, transform: "translate3d(0, -8px, 0) scale(0.97)" }
+          ],
+          { duration: 140, easing: "cubic-bezier(0.4, 0, 1, 1)" }
+        );
         anim = details.animate([{ height: startH }, { height: endH }], {
-          duration: 210,
+          duration: 185,
           easing: "cubic-bezier(0.4, 0, 1, 1)"
         });
         anim.onfinish = () => {
@@ -1641,12 +1881,373 @@
     rootNode.querySelectorAll?.("details:not([data-no-timmy-details])").forEach((d) => upgradeSingleDetails(d));
   }
 
+  /* ------------------------------------------------------------------------
+     Progressive Viewport Reveals, Stagger (<= 320ms), & Fine-Pointer Glint/Magnetic
+     ------------------------------------------------------------------------ */
+  let revealObserver = null;
+
+  function showRevealTarget(el, delayMs = 0) {
+    if (!el || el.dataset.timmyReveal === "shown") return;
+    if (delayMs > 0 && !isReducedMotion()) {
+      el.style.setProperty("--timmy-reveal-delay", `${Math.round(delayMs)}ms`);
+    } else {
+      el.style.removeProperty("--timmy-reveal-delay");
+    }
+    el.dataset.timmyReveal = "shown";
+  }
+
+  function revealNode(target) {
+    if (!target) return;
+    if (target.hasAttribute("data-timmy-stagger")) {
+      const items = Array.from(target.children).filter((c) => c.nodeType === 1);
+      const count = Math.max(1, items.length);
+      const step = Math.min(42, 280 / count);
+      items.forEach((child, idx) => {
+        showRevealTarget(child, idx * step);
+      });
+      target.dataset.timmyStaggerDone = "true";
+      return;
+    }
+    showRevealTarget(target, Number(target.dataset.timmyRevealDelay || 0));
+  }
+
+  function ensureRevealObserver() {
+    if (revealObserver || !("IntersectionObserver" in window)) return revealObserver;
+    revealObserver = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          revealObserver.unobserve(entry.target);
+          revealNode(entry.target);
+        }
+      },
+      { threshold: 0.08, rootMargin: "0px 0px -24px 0px" }
+    );
+    return revealObserver;
+  }
+
+  function upgradeReveals(rootNode = document) {
+    if (!rootNode) return;
+    const targets = [];
+    const sel = "[data-timmy-reveal], [data-timmy-stagger]";
+    if (rootNode.matches?.(sel)) targets.push(rootNode);
+    rootNode.querySelectorAll?.(sel).forEach((el) => targets.push(el));
+    if (!targets.length) return;
+
+    const vh = window.innerHeight || 800;
+    const io = ensureRevealObserver();
+    for (const el of targets) {
+      if (el.dataset.timmyReveal === "shown" || el.dataset.timmyStaggerDone === "true") continue;
+      if (el.hasAttribute("data-timmy-stagger")) {
+        Array.from(el.children).forEach((child) => {
+          if (child.nodeType === 1 && !child.dataset.timmyReveal) {
+            child.dataset.timmyReveal = "pending";
+          }
+        });
+      } else if (!el.dataset.timmyReveal) {
+        el.dataset.timmyReveal = "pending";
+      }
+
+      const rect = el.getBoundingClientRect();
+      if (!io || isReducedMotion() || (rect.top < vh * 0.96 && rect.bottom > 0)) {
+        revealNode(el);
+      } else {
+        io.observe(el);
+      }
+    }
+  }
+
+  /* ------------------------------------------------------------------------
+     v6.4.0 Auto-Hide Mobile Navbar & Google Pixel Predictive Back Gesture
+     ------------------------------------------------------------------------ */
+  let navScrollBound = false;
+  let navLastY = window.scrollY || 0;
+  let navTicking = false;
+
+  function updateAutoHideNavbars() {
+    navTicking = false;
+    const navs = document.querySelectorAll(
+      ".timmy-navbar[data-auto-hide='true'], [data-timmy-navbar][data-auto-hide='true'], .timmy-bottom-nav[data-auto-hide='true']"
+    );
+    if (!navs.length) return;
+    const y = Math.max(0, window.scrollY || window.pageYOffset || 0);
+    const delta = y - navLastY;
+    navs.forEach((nav) => {
+      if (y > 16) nav.dataset.navCondensed = "true";
+      else delete nav.dataset.navCondensed;
+
+      if (y <= 32) {
+        delete nav.dataset.navHidden;
+      } else if (delta > 12 && y > 64) {
+        nav.dataset.navHidden = "true";
+      } else if (delta < -12) {
+        delete nav.dataset.navHidden;
+      }
+    });
+    if (Math.abs(delta) > 12 || y <= 32) {
+      navLastY = y;
+    }
+  }
+
+  function upgradeAutoHideNavbars(rootNode = document) {
+    const hasNav = rootNode.querySelector?.(
+      ".timmy-navbar[data-auto-hide='true'], [data-timmy-navbar][data-auto-hide='true'], .timmy-bottom-nav[data-auto-hide='true']"
+    );
+    if (!hasNav || navScrollBound) return;
+    navScrollBound = true;
+    navLastY = Math.max(0, window.scrollY || window.pageYOffset || 0);
+    window.addEventListener(
+      "scroll",
+      () => {
+        if (navTicking) return;
+        navTicking = true;
+        requestAnimationFrame(updateAutoHideNavbars);
+      },
+      { passive: true }
+    );
+  }
+
+  function setBackHandler(fn) {
+    customBackHandler = typeof fn === "function" ? fn : null;
+  }
+
+  function triggerBack() {
+    const openDialogs = Array.from(document.querySelectorAll("dialog[open]"));
+    if (openDialogs.length) {
+      const topDialog = openDialogs[openDialogs.length - 1];
+      topDialog.close();
+      return true;
+    }
+    if (typeof customBackHandler === "function") {
+      const handled = customBackHandler();
+      if (handled !== false) return true;
+    }
+    while (backHistory.length) {
+      const prevBtn = backHistory.pop();
+      if (prevBtn && document.contains(prevBtn)) {
+        isReplayingBack = true;
+        try {
+          prevBtn.click();
+        } finally {
+          queueMicrotask(() => {
+            isReplayingBack = false;
+          });
+        }
+        return true;
+      }
+    }
+    if (window.history.length > 1) {
+      window.history.back();
+      return true;
+    }
+    return false;
+  }
+
+  let predictiveBackInit = false;
+  function initPredictiveBack() {
+    if (predictiveBackInit || !document.body) return;
+    predictiveBackInit = true;
+
+    const EDGE_PX = 28;
+    const COMMIT_P = 0.45;
+    let backdropEl = null;
+    let pillEl = null;
+    let active = false;
+    let decided = false;
+    let startX = 0;
+    let startY = 0;
+    let curX = 0;
+    let curY = 0;
+    let raf = 0;
+    let wasReady = false;
+    let stageEl = null;
+
+    const ensureOverlay = () => {
+      if (!backdropEl) {
+        backdropEl = document.createElement("div");
+        backdropEl.className = "timmy-back-backdrop";
+        backdropEl.setAttribute("aria-hidden", "true");
+        document.body.appendChild(backdropEl);
+      }
+      if (!pillEl) {
+        pillEl = document.createElement("div");
+        pillEl.className = "timmy-back-pill";
+        pillEl.setAttribute("aria-hidden", "true");
+        pillEl.innerHTML =
+          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg>';
+        document.body.appendChild(pillEl);
+      }
+    };
+
+    const resolveStage = () =>
+      document.querySelector("[data-timmy-stage], .timmy-main, main") || document.body;
+
+    const paintFrame = () => {
+      raf = 0;
+      if (!active || !decided) return;
+      const dx = Math.max(0, curX - startX);
+      const dy = curY - startY;
+      const maxDrag = Math.min(260, Math.max(150, window.innerWidth * 0.45));
+      const p = Math.max(0, Math.min(1, dx / maxDrag));
+      const ready = p >= COMMIT_P;
+
+      if (ready && !wasReady) {
+        wasReady = true;
+        pillEl?.classList.add("is-ready");
+        if (typeof navigator.vibrate === "function") {
+          try {
+            navigator.vibrate(10);
+          } catch {}
+        }
+      } else if (!ready && wasReady) {
+        wasReady = false;
+        pillEl?.classList.remove("is-ready");
+      }
+
+      if (!isReducedMotion() && stageEl) {
+        const scale = 1 - p * 0.09;
+        const tx = p * 26;
+        const ty = Math.max(-20, Math.min(20, dy * 0.16));
+        const radius = (p * 24).toFixed(1);
+        stageEl.style.transformOrigin = "center center";
+        stageEl.style.transition = "none";
+        stageEl.style.transform = `translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, 0) scale(${scale.toFixed(4)})`;
+        stageEl.style.borderRadius = `${radius}px`;
+      }
+
+      if (backdropEl) {
+        backdropEl.style.opacity = (p * 0.24).toFixed(3);
+      }
+      if (pillEl) {
+        const pillX = -20 + p * 34;
+        const pillScale = 0.82 + p * 0.22;
+        pillEl.style.transition = "none";
+        pillEl.style.opacity = Math.min(1, p * 2.2).toFixed(3);
+        pillEl.style.transform = `translate3d(${pillX.toFixed(1)}px, -50%, 0) scale(${pillScale.toFixed(3)})`;
+      }
+    };
+
+    const finishGesture = (commit) => {
+      if (raf) {
+        cancelAnimationFrame(raf);
+        raf = 0;
+      }
+      const hadDecided = decided;
+      active = false;
+      decided = false;
+      wasReady = false;
+
+      if (hadDecided && stageEl) {
+        stageEl.style.transition = isReducedMotion()
+          ? "opacity 140ms ease-out"
+          : "transform var(--dur-spring) var(--spring-snappy), border-radius var(--dur-fluid) var(--ease-out-expo)";
+        stageEl.style.transform = "";
+        stageEl.style.borderRadius = "";
+        window.setTimeout(() => {
+          if (stageEl) {
+            stageEl.style.transition = "";
+            stageEl.style.transformOrigin = "";
+          }
+        }, 320);
+      }
+      if (backdropEl) {
+        backdropEl.style.opacity = "0";
+      }
+      if (pillEl) {
+        pillEl.style.transition =
+          "transform var(--dur-fast) var(--ease-out-expo), opacity var(--dur-fast) var(--ease-out-expo)";
+        pillEl.style.opacity = "0";
+        pillEl.style.transform = "translate3d(-24px, -50%, 0) scale(0.82)";
+        pillEl.classList.remove("is-ready");
+      }
+      if (commit && hadDecided) {
+        triggerBack();
+      }
+    };
+
+    const onStart = (x, y) => {
+      if (x > EDGE_PX) return;
+      active = true;
+      decided = false;
+      wasReady = false;
+      startX = curX = x;
+      startY = curY = y;
+      stageEl = resolveStage();
+    };
+
+    const onMove = (x, y) => {
+      if (!active) return;
+      curX = x;
+      curY = y;
+      const dx = curX - startX;
+      const dy = curY - startY;
+      if (!decided) {
+        if (Math.abs(dy) > 14 && Math.abs(dy) > dx) {
+          active = false;
+          return;
+        }
+        if (dx > 8 && dx > Math.abs(dy) * 1.15) {
+          decided = true;
+          ensureOverlay();
+        } else {
+          return;
+        }
+      }
+      if (!raf) raf = requestAnimationFrame(paintFrame);
+    };
+
+    const onEnd = () => {
+      if (!active) return;
+      const dx = Math.max(0, curX - startX);
+      const maxDrag = Math.min(260, Math.max(150, window.innerWidth * 0.45));
+      const commit = decided && dx / maxDrag >= COMMIT_P;
+      finishGesture(commit);
+    };
+
+    window.addEventListener(
+      "touchstart",
+      (e) => {
+        if (e.touches.length === 1) onStart(e.touches[0].clientX, e.touches[0].clientY);
+      },
+      { passive: true }
+    );
+    window.addEventListener(
+      "touchmove",
+      (e) => {
+        if (active && e.touches.length === 1) onMove(e.touches[0].clientX, e.touches[0].clientY);
+      },
+      { passive: true }
+    );
+    window.addEventListener("touchend", onEnd, { passive: true });
+    window.addEventListener("touchcancel", () => finishGesture(false), { passive: true });
+
+    /* Optional pointer edge-drag for desktop showcase testing (opt-in via data-predictive-back-pointer="true") */
+    window.addEventListener("pointerdown", (e) => {
+      if (e.pointerType !== "mouse" || e.button !== 0) return;
+      if (root.dataset.predictiveBackPointer !== "true") return;
+      onStart(e.clientX, e.clientY);
+    });
+    window.addEventListener("pointermove", (e) => {
+      if (e.pointerType !== "mouse" || !active) return;
+      onMove(e.clientX, e.clientY);
+    });
+    window.addEventListener("pointerup", (e) => {
+      if (e.pointerType !== "mouse" || !active) return;
+      onEnd();
+    });
+    window.addEventListener("pointercancel", () => {
+      if (active) finishGesture(false);
+    });
+  }
+
   function upgradeAll(rootNode = document) {
     upgradeDocks(rootNode);
     upgradeSliders(rootNode);
     upgradeDialogs(rootNode);
     upgradeSelects(rootNode);
     upgradeDetails(rootNode);
+    upgradeReveals(rootNode);
+    upgradeAutoHideNavbars(rootNode);
   }
 
   /* ------------------------------------------------------------------------
@@ -1734,12 +2335,23 @@
       const targetId = viewBtn.getAttribute("data-view-target") || viewBtn.getAttribute("aria-controls");
       const targetPanel = targetId ? document.getElementById(targetId) : null;
       if (targetPanel) {
+        const isAlreadyActive =
+          (viewBtn.getAttribute("aria-selected") === "true" || viewBtn.getAttribute("aria-pressed") === "true") &&
+          !targetPanel.hidden &&
+          targetPanel.getAttribute("data-active") !== "false";
+        if (isAlreadyActive) return;
+
         const prevSelected = viewBtn.getAttribute("aria-selected");
         const siblings = Array.from(viewBtn.parentElement?.children || []).filter((el) =>
           el.matches("[data-view-target], [role='tab']")
         );
         const curIdx = siblings.findIndex((el) => el.getAttribute("aria-selected") === "true" || el.getAttribute("aria-pressed") === "true");
         const nextIdx = siblings.indexOf(viewBtn);
+        const prevBtn = curIdx >= 0 ? siblings[curIdx] : null;
+        if (!isReplayingBack && prevBtn && prevBtn !== viewBtn) {
+          backHistory.push(prevBtn);
+          if (backHistory.length > 24) backHistory.shift();
+        }
         queueMicrotask(() => {
           if (viewBtn.getAttribute("aria-selected") !== prevSelected) return;
           const dir = nextIdx >= 0 && curIdx >= 0 && nextIdx < curIdx ? "back" : "forward";
@@ -1797,6 +2409,7 @@
 
   function init() {
     ensureProgressBar();
+    initPredictiveBack();
     upgradeAll(document);
     if (!vtHandledReveal && boot.fromNav) {
       playPageArrival(boot.dir);
@@ -1830,6 +2443,9 @@
     setTheme,
     saveThemeState,
     toast,
+    flip,
+    shake,
+    confirm,
     bindDock,
     upgradeDocks,
     bindSlider,
@@ -1840,6 +2456,10 @@
     upgradeDialog,
     upgradeDialogs,
     upgradeDetails,
+    upgradeReveals,
+    upgradeAutoHideNavbars,
+    setBackHandler,
+    triggerBack,
     upgradeAll
   };
 

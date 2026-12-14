@@ -20,13 +20,7 @@ export default function DueBadge() {
 
   if (due === null) return null;
   return (
-    <span
-      className="inline-flex items-center justify-center min-w-5 h-5 px-1.5 rounded-full text-[11px] font-semibold tabular-nums"
-      style={{
-        backgroundColor: "var(--accent)",
-        color: "var(--accent-ink)",
-      }}
-    >
+    <span className="timmy-due-badge inline-flex items-center justify-center min-w-5 h-5 px-1.5 rounded-full text-[11px] font-semibold tabular-nums">
       {due > 99 ? "99+" : due}
     </span>
   );
