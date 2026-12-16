@@ -33,12 +33,45 @@ export const THEMES = [
   { id: "cassette-lounge", label: "Cassette Lounge", canvas: "#1b1724", dot: "#8dc2b3" },
 ];
 
+function syncThemeMeta() {
+  const attr = document.documentElement.getAttribute("data-theme");
+  const id =
+    attr ||
+    (window.matchMedia("(prefers-color-scheme: dark)").matches
+      ? "velvet-orbit"
+      : "morning-fjord");
+  const theme = THEMES.find((t) => t.id === id);
+  if (!theme) return;
+  let meta = document.querySelector('meta[name="theme-color"]:not([media])');
+  if (!meta) {
+    meta = document.createElement("meta");
+    meta.setAttribute("name", "theme-color");
+    document.head.appendChild(meta);
+  }
+  meta.setAttribute("content", theme.canvas);
+}
+
 export function TimmyRuntime() {
   useEffect(() => {
     // @ts-expect-error IIFE runtime script initializes window.TimmyUI
     void import("../styles/timmy-ui.js").then(() => {
+      syncThemeMeta();
       window.dispatchEvent(new Event("timmy-ui-ready"));
     });
+
+    if ("serviceWorker" in navigator) {
+      void navigator.serviceWorker
+        .register("/sw.js", { scope: "/", updateViaCache: "none" })
+        .catch(() => {});
+    }
+
+    syncThemeMeta();
+    const obs = new MutationObserver(syncThemeMeta);
+    obs.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-theme"],
+    });
+    return () => obs.disconnect();
   }, []);
   return null;
 }

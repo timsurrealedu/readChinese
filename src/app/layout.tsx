@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { DM_Sans, Newsreader } from "next/font/google";
 import Link from "next/link";
 import { IconHorizon } from "@/components/solace-icons";
@@ -30,6 +30,22 @@ export const metadata: Metadata = {
     template: "%s - readChinese",
   },
   description: "Learn Mandarin by reading real text with pinyin, audio, and tap-to-define",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "default",
+    title: "readChinese",
+  },
+  icons: {
+    apple: "/icons/apple-touch-icon.png",
+  },
+};
+
+export const viewport: Viewport = {
+  viewportFit: "cover",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#edf3f2" },
+    { media: "(prefers-color-scheme: dark)", color: "#161b22" },
+  ],
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
