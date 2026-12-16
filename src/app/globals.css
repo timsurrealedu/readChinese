@@ -27,6 +27,13 @@ body {
   font-family: var(--font-sans);
   line-height: 1.65;
   -webkit-font-smoothing: antialiased;
+  transition:
+    background-color var(--dur-calm) var(--ease-silk),
+    color var(--dur-calm) var(--ease-silk);
+}
+
+:root[data-timmy-spa="true"] :where(.timmy-main, [data-timmy-stage], :where(.timmy-app-shell, [data-timmy-shell]) > main, .timmy-navbar, [data-timmy-navbar], .timmy-bottom-nav) {
+  view-transition-name: none;
 }
 
 .font-display {
@@ -143,12 +150,29 @@ body {
   box-shadow: var(--shadow-pill);
 }
 
+.timmy-pill-dock {
+  overflow: clip;
+  scroll-snap-type: none;
+}
+
+.timmy-pill-dock.has-sliding-pill > :where([role="tab"], button, a):not(.timmy-dock-indicator):not(:disabled):active {
+  transform: none;
+}
+
+@media (max-width: 640px) {
+  .timmy-pill-dock {
+    overflow: clip;
+    scroll-snap-type: none;
+  }
+}
+
 .app-navbar {
   width: min(
     calc(100% - (var(--shell-pad-inline) * 2)),
     calc(56rem - (var(--shell-pad-inline) * 2))
   );
   margin-inline: auto;
+  margin-block-start: max(var(--space-3), env(safe-area-inset-top, 0px));
   margin-block-end: calc(var(--nav-content-gap) + var(--space-3));
 }
 

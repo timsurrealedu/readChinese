@@ -65,12 +65,12 @@ export function ThemeSwitcherButton() {
     return () => obs.disconnect();
   }, []);
 
-  function cycleTheme(e: React.MouseEvent<HTMLButtonElement>) {
+  function cycleTheme() {
     const idx = THEMES.findIndex((t) => t.id === activeTheme);
     const next = THEMES[(idx + 1) % THEMES.length];
-    const timmy = (window as unknown as { TimmyUI?: { setTheme: (id: string, el: HTMLElement) => void } }).TimmyUI;
+    const timmy = (window as unknown as { TimmyUI?: { setTheme: (id: string, el?: HTMLElement | null) => void } }).TimmyUI;
     if (timmy?.setTheme) {
-      timmy.setTheme(next.id, e.currentTarget);
+      timmy.setTheme(next.id);
     } else {
       document.documentElement.setAttribute("data-theme", next.id);
     }
@@ -85,7 +85,7 @@ export function ThemeSwitcherButton() {
       onClick={cycleTheme}
       title={`Theme: ${currentThemeObj.label} (click to switch)`}
       aria-label={`Switch theme, current is ${currentThemeObj.label}`}
-      className="timmy-btn timmy-btn-ghost shrink-0 w-11 md:w-auto px-0 md:px-3 min-h-[44px] min-w-[44px]"
+      className="timmy-btn timmy-btn-ghost shrink-0 w-11 md:w-auto md:min-w-[9.5rem] px-0 md:px-3 min-h-[44px] min-w-[44px]"
       style={{
         backgroundColor: "var(--glass-well)",
         border: "1px solid var(--border-subtle)",
@@ -117,7 +117,7 @@ export function TimmyHeaderNav({ dueBadge }: { dueBadge: React.ReactNode }) {
   return (
     <nav
       aria-label="Primary navigation"
-      className="timmy-pill-dock timmy-header-nav justify-start overflow-x-auto no-scrollbar"
+      className="timmy-pill-dock timmy-header-nav justify-start overflow-x-clip"
     >
       {NAV_ITEMS.map(({ href, label, hasDueBadge, Icon }) => {
         const isActive =

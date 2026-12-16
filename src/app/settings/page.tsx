@@ -13,7 +13,7 @@ interface SettingsView {
 
 interface TimmyWindow {
   TimmyUI?: {
-    setTheme?: (id: string, el: HTMLElement) => void;
+    setTheme?: (id: string, el?: HTMLElement | null) => void;
     confirm?: (el: HTMLElement) => void;
     shake?: (el: HTMLElement) => void;
   };
@@ -66,10 +66,10 @@ export default function SettingsPage() {
       .catch(() => setError("Failed to load settings"));
   }, []);
 
-  function pickTheme(id: string, btn: HTMLButtonElement) {
+  function pickTheme(id: string) {
     const timmy = (window as unknown as TimmyWindow).TimmyUI;
     if (timmy?.setTheme) {
-      timmy.setTheme(id, btn);
+      timmy.setTheme(id);
     } else {
       document.documentElement.setAttribute("data-theme", id);
     }
@@ -149,7 +149,7 @@ export default function SettingsPage() {
                 key={t.id}
                 type="button"
                 aria-pressed={selected}
-                onClick={(e) => pickTheme(t.id, e.currentTarget)}
+                onClick={() => pickTheme(t.id)}
                 className="timmy-chip min-h-[44px]"
               >
                 <span
