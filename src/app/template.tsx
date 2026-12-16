@@ -38,7 +38,7 @@ export default function AppTemplate({ children }: { children: React.ReactNode })
       return;
     }
 
-    const dir = idx >= 0 && prev >= 0 && idx < prev ? -1 : 1;
+    const dir = prev === -1 || (idx >= 0 && prev >= 0 && idx < prev) ? -1 : 1;
     el.animate(
       [
         { opacity: 0.55, transform: `translate3d(${dir * 14}px, 0, 0)` },

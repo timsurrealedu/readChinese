@@ -2,10 +2,12 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import type { LookupResult } from "@/lib/cedict";
 import { getParticleNote } from "@/lib/particles";
 import { toneOf } from "@/lib/pinyin-tone";
 import type { ParagraphReadingAnalysis, ReadingSegment } from "@/lib/reader-analysis";
+import { buildReaderNodes } from "@/lib/reader-layout";
 import { useVoiceEngine, type VoiceSentence, type VoiceWordToken } from "./use-voice-engine";
 
 export interface ReaderSegment {
@@ -85,7 +87,7 @@ const TONE_PATHS = ["", "M2 3 H26", "M2 12 L26 2", "M2 3 Q9 14 15 10 Q21 6 26 2"
 
 function ToneContour({ syllable }: { syllable: string }) {
   const path = TONE_PATHS[toneOf(syllable)];
-  if (!path) return <span className="inline-block w-7">&nbsp;</span>;
+  if (!path) return <span className="inline-block h-4 w-7 align-middle" aria-hidden="true" />;
 
   return (
     <svg
@@ -133,6 +135,7 @@ export default function Reader({
   knownChars,
   nextText,
 }: Props) {
+  const router = useRouter();
   const [prefs, setPrefs] = useState<Prefs>(DEFAULT_PREFS);
   const [selection, setSelection] = useState<Selection | null>(null);
   const [lookup, setLookup] = useState<LookupResult | null>(null);
@@ -306,15 +309,45 @@ export default function Reader({
   const voice = useVoiceEngine(voiceSentences, prefs.traditional);
 
   useEffect(() => {
-    const el = speedSliderRef.current;
-    if (!el) return;
-    const timmy = (window as unknown as {
-      TimmyUI?: { bindSlider?: (el: HTMLInputElement, opts?: { formatBubble?: (val: number) => string }) => void };
-    }).TimmyUI;
-    timmy?.bindSlider?.(el, {
-      formatBubble: (val) => `${Number(val).toFixed(2).replace(/\.?0+$/, "")}x`,
-    });
+    const bind = () => {
+      const el = speedSliderRef.current;
+      if (!el) return;
+      const timmy = (window as unknown as {
+        TimmyUI?: { bindSlider?: (el: HTMLInputElement, opts?: { formatBubble?: (val: number) => string }) => void };
+      }).TimmyUI;
+      timmy?.bindSlider?.(el, {
+        formatBubble: (val) => `${Number(val).toFixed(2).replace(/\.?0+$/, "")}x`,
+      });
+    };
+    bind();
+    window.addEventListener("timmy-ui-ready", bind);
+    return () => window.removeEventListener("timmy-ui-ready", bind);
   }, []);
+
+  useEffect(() => {
+    const register = () => {
+      const timmy = (window as unknown as {
+        TimmyUI?: { setBackHandler?: (fn: (() => boolean) | null) => void };
+      }).TimmyUI;
+      timmy?.setBackHandler?.(() => {
+        if (window.history.length > 1) {
+          router.back();
+        } else {
+          router.push("/library");
+        }
+        return true;
+      });
+    };
+    register();
+    window.addEventListener("timmy-ui-ready", register);
+    return () => {
+      window.removeEventListener("timmy-ui-ready", register);
+      const timmy = (window as unknown as {
+        TimmyUI?: { setBackHandler?: (fn: (() => boolean) | null) => void };
+      }).TimmyUI;
+      timmy?.setBackHandler?.(null);
+    };
+  }, [router]);
 
   useEffect(() => {
     const key = voice.state.activeWordKey;
@@ -804,67 +837,46 @@ export default function Reader({
         ? `a-${paragraph}-${sentenceIndex}`
         : `f-${paragraph}`;
 
-    const TRAILING_PUNCT_RE = /^[\s\u3000]*[，。、；：？！…\u2014”’」』）〉》】.,!?;:\])]+/;
-    const LEADING_PUNCT_RE = /^[“‘「『（〈《【(\[]+[\s\u3000]*$/;
-
-    const nodes: React.ReactNode[] = [];
-    for (let index = 0; index < items.length; index++) {
-      const item = items[index];
-      const isWord = item.type === "hanzi" || item.type === "word";
-
-      if (!isWord) {
-        const nextItem = items[index + 1];
-        if (
-          LEADING_PUNCT_RE.test(item.surface) &&
-          nextItem &&
-          (nextItem.type === "hanzi" || nextItem.type === "word")
-        ) {
-          // Attach opening quote/bracket to the following word
-          const wordBtn = renderWordButton(nextItem, index + 1);
-          const afterWord = items[index + 2];
-          const hasTrailing =
-            afterWord &&
-            afterWord.type !== "hanzi" &&
-            afterWord.type !== "word" &&
-            TRAILING_PUNCT_RE.test(afterWord.surface);
-          nodes.push(
-            <span key={`${paragraph}-${index}`} className="inline-flex items-end whitespace-nowrap">
-              <span className="whitespace-pre-wrap">{item.surface}</span>
-              {wordBtn}
-              {hasTrailing && <span className="whitespace-pre-wrap">{afterWord.surface}</span>}
-            </span>
-          );
-          index += hasTrailing ? 2 : 1;
-          continue;
-        }
-        nodes.push(
-          <span key={`${paragraph}-${index}`} className="whitespace-pre-wrap">
-            {item.surface}
+    return buildReaderNodes(items).map((node) => {
+      if (node.kind === "space") {
+        return (
+          <span key={node.key} className="hz-space" aria-hidden="true">
+            {node.text}
           </span>
         );
-        continue;
       }
-
-      const wordBtn = renderWordButton(item, index);
-      const nextItem = items[index + 1];
-      if (
-        nextItem &&
-        nextItem.type !== "hanzi" &&
-        nextItem.type !== "word" &&
-        TRAILING_PUNCT_RE.test(nextItem.surface)
-      ) {
-        nodes.push(
-          <span key={`${paragraph}-${index}`} className="inline-flex items-end whitespace-nowrap">
-            {wordBtn}
-            <span className="whitespace-pre-wrap">{nextItem.surface}</span>
+      if (node.kind === "punct") {
+        return (
+          <span key={node.key} className="hz-punct">
+            {node.text}
           </span>
         );
-        index += 1;
-      } else {
-        nodes.push(wordBtn);
       }
-    }
-    return nodes;
+      if (node.kind === "other") {
+        const textSpan = (
+          <span key={node.key} className="hz-other">
+            {node.text}
+          </span>
+        );
+        if (!node.leading && !node.trailing) return textSpan;
+        return (
+          <span key={node.key} className="hz-cluster">
+            {node.leading && <span className="hz-punct">{node.leading}</span>}
+            <span className="hz-other">{node.text}</span>
+            {node.trailing && <span className="hz-punct">{node.trailing}</span>}
+          </span>
+        );
+      }
+      const wordBtn = renderWordButton(node.item, node.wordIndex);
+      if (!node.leading && !node.trailing) return wordBtn;
+      return (
+        <span key={node.key} className="hz-cluster">
+          {node.leading && <span className="hz-punct">{node.leading}</span>}
+          {wordBtn}
+          {node.trailing && <span className="hz-punct">{node.trailing}</span>}
+        </span>
+      );
+    });
 
     function renderWordButton(item: ReaderSegment | ReadingSegment, index: number) {
       const gloss = "contextualGloss" in item ? item.contextualGloss : null;
@@ -924,7 +936,8 @@ export default function Reader({
   const activeParticle = activeWord ? getParticleNote(activeWord) : null;
 
   return (
-    <main className="timmy-main timmy-shell max-w-4xl space-y-6">
+    <>
+      <main className="timmy-main timmy-shell reader-shell max-w-4xl">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0 space-y-1">
           <Link
@@ -950,7 +963,7 @@ export default function Reader({
             </svg>
             <span>Back to Library</span>
           </Link>
-          <h1 className="font-hanzi text-2xl sm:text-3xl font-semibold truncate">
+          <h1 className="font-hanzi text-2xl sm:text-3xl font-semibold leading-snug">
             {display(title)}
           </h1>
           <p className="text-xs tabular-nums" style={{ color: "var(--fg-2)" }}>
@@ -1028,7 +1041,7 @@ export default function Reader({
       )}
 
       <article
-        className="timmy-card font-hanzi text-[1.75rem] leading-[2.35] sm:text-[2.4rem] sm:leading-[2.5] px-4 sm:px-10 py-6 sm:py-9"
+        className="timmy-card reader-article font-hanzi"
         onClick={() => {
           if (suppressClickRef.current) return;
           setSelection(null);
@@ -1041,13 +1054,13 @@ export default function Reader({
             <section key={paragraph} className={paragraph > 0 ? "mt-7" : ""} aria-label={`Paragraph ${paragraph + 1}`}>
               {analysis ? analysis.sentences.map((sentence, sentenceIndex) => (
                 <div key={sentenceIndex} className={sentenceIndex > 0 ? "mt-4" : ""}>
-                  <p>{renderSegments(sentence.segments, paragraph, sentence.source, true, sentenceIndex)}</p>
+                  <p className="hz-flow">{renderSegments(sentence.segments, paragraph, sentence.source, true, sentenceIndex)}</p>
                   <p className="font-sans mt-1.5 text-sm leading-relaxed" style={{ color: "var(--fg-2)" }}>
                     {sentence.translation}
                   </p>
                 </div>
               )) : (
-                <p className={source ? "" : "min-h-4"}>{renderSegments(fallbackParagraphs.get(paragraph) ?? [], paragraph)}</p>
+                <p className={source ? "hz-flow" : "min-h-4"}>{renderSegments(fallbackParagraphs.get(paragraph) ?? [], paragraph)}</p>
               )}
 
               {!analysis && source.trim() && (
@@ -1190,6 +1203,7 @@ export default function Reader({
       >
         {selection && (
           <div className="p-4 sm:p-6 space-y-4 max-h-[82dvh] overflow-y-auto">
+            <div className="timmy-sheet-handle" aria-hidden="true" />
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <div className="font-hanzi text-3xl font-semibold break-all leading-snug">
@@ -1505,31 +1519,37 @@ export default function Reader({
         )}
       </dialog>
 
-      {/* Frosted Perspex Voice Transport Bar */}
-      <div
-        className="sticky bottom-4 z-30 flex justify-center pointer-events-none"
-        style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}
-      >
+      </main>
+
+      {/* Frosted Perspex Voice Transport Dock */}
+      <div className="timmy-voice-dock">
+        {voice.state.error && (
+          <p
+            className="timmy-frosted-glass timmy-alert-err pointer-events-auto text-xs px-3 py-1.5 rounded-full max-w-full"
+            role="alert"
+          >
+            {voice.state.error}
+          </p>
+        )}
         <div
-          className="timmy-frosted-glass timmy-voice-bar pointer-events-auto w-full max-w-2xl rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2"
+          className="timmy-frosted-glass timmy-voice-bar"
           role="region"
           aria-label="Voice reading controls"
         >
           {!voice.state.supported ? (
-            <p className="text-xs" style={{ color: "var(--fg-2)" }}>
+            <p className="text-xs px-2" style={{ color: "var(--fg-2)" }}>
               Voice playback is unavailable in this browser.
             </p>
           ) : (
             <>
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-1 shrink-0">
                 <button
                   type="button"
                   onClick={voice.back}
                   disabled={voice.state.totalSentences === 0}
                   aria-label="Previous sentence"
                   title="Previous sentence"
-                  className="timmy-btn timmy-btn-secondary timmy-btn-sm"
-                  style={{ minWidth: "40px", paddingInline: "0.625rem" }}
+                  className="timmy-btn timmy-btn-secondary timmy-voice-icon-btn"
                 >
                   <svg
                     width="16"
@@ -1555,16 +1575,28 @@ export default function Reader({
                   type="button"
                   onClick={voice.togglePlayPause}
                   disabled={voice.state.totalSentences === 0}
-                  aria-label={voice.state.status === "playing" ? "Pause reading" : "Play reading"}
+                  aria-label={
+                    voice.state.status === "playing"
+                      ? "Pause reading"
+                      : voice.state.status === "paused"
+                        ? "Resume reading"
+                        : "Listen to story"
+                  }
+                  title={
+                    voice.state.status === "playing"
+                      ? "Pause"
+                      : voice.state.status === "paused"
+                        ? "Resume"
+                        : "Listen"
+                  }
                   aria-pressed={voice.state.status === "playing"}
-                  className="timmy-btn timmy-btn-primary timmy-btn-sm"
-                  style={{ minWidth: "92px" }}
+                  className="timmy-btn timmy-btn-primary timmy-voice-icon-btn timmy-voice-play-btn"
                 >
                   <span className="timmy-icon-swap" aria-hidden="true">
                     <svg
                       className="icon-primary"
-                      width="16"
-                      height="16"
+                      width="17"
+                      height="17"
                       viewBox="0 0 24 24"
                       fill="none"
                       stroke="currentColor"
@@ -1580,8 +1612,8 @@ export default function Reader({
                     </svg>
                     <svg
                       className="icon-alt"
-                      width="16"
-                      height="16"
+                      width="17"
+                      height="17"
                       viewBox="0 0 24 24"
                       fill="none"
                       stroke="currentColor"
@@ -1593,13 +1625,6 @@ export default function Reader({
                       <rect x="13.25" y="6" width="3.5" height="12" rx="1.75" fill="currentColor" fillOpacity="0.24" />
                     </svg>
                   </span>
-                  <span>
-                    {voice.state.status === "playing"
-                      ? "Pause"
-                      : voice.state.status === "paused"
-                        ? "Resume"
-                        : "Listen"}
-                  </span>
                 </button>
 
                 <button
@@ -1608,8 +1633,7 @@ export default function Reader({
                   disabled={voice.state.totalSentences === 0}
                   aria-label="Next sentence"
                   title="Next sentence"
-                  className="timmy-btn timmy-btn-secondary timmy-btn-sm"
-                  style={{ minWidth: "40px", paddingInline: "0.625rem" }}
+                  className="timmy-btn timmy-btn-secondary timmy-voice-icon-btn"
                 >
                   <svg
                     width="16"
@@ -1636,56 +1660,65 @@ export default function Reader({
                     type="button"
                     onClick={voice.stop}
                     aria-label="Stop reading"
-                    title="Stop"
-                    className="timmy-btn timmy-btn-ghost timmy-btn-sm"
+                    title="Stop reading"
+                    className="timmy-btn timmy-btn-ghost timmy-voice-icon-btn"
                     style={{ color: "var(--fg-2)" }}
                   >
-                    Stop
+                    <svg
+                      width="16"
+                      height="16"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.6"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                    >
+                      <rect x="7" y="7" width="10" height="10" rx="2.5" fill="currentColor" fillOpacity="0.22" />
+                    </svg>
                   </button>
                 )}
               </div>
 
-              <div className="flex items-center gap-3 w-full sm:w-auto sm:flex-1 sm:min-w-[180px] sm:max-w-xs order-3 sm:order-2">
+              <div className="flex items-center gap-1.5 sm:gap-2 flex-1 min-w-0">
                 <label
                   htmlFor="voice-speed-slider"
-                  className="text-xs font-medium shrink-0"
+                  className="sr-only sm:not-sr-only text-xs font-medium shrink-0"
                   style={{ color: "var(--fg-2)" }}
                 >
                   Speed
                 </label>
-                <input
-                  ref={speedSliderRef}
-                  id="voice-speed-slider"
-                  type="range"
-                  min={0.5}
-                  max={1.75}
-                  step={0.05}
-                  value={voice.state.rate}
-                  onChange={(e) => voice.setRate(Number(e.target.value))}
-                  aria-label="Playback speed"
-                />
+                <span className="timmy-slider flex-1 min-w-[72px]" data-slider-suffix="x">
+                  <input
+                    ref={speedSliderRef}
+                    id="voice-speed-slider"
+                    type="range"
+                    min={0.5}
+                    max={1.75}
+                    step={0.05}
+                    value={voice.state.rate}
+                    onChange={(e) => voice.setRate(Number(e.target.value))}
+                    aria-label="Playback speed"
+                  />
+                </span>
                 <span
-                  className="text-xs font-semibold tabular-nums shrink-0 w-10 text-right"
+                  className="text-xs font-semibold tabular-nums shrink-0 min-w-[2.25rem] text-right"
                   style={{ color: "var(--fg-0)" }}
                 >
                   {voice.state.rate.toFixed(2).replace(/\.?0+$/, "")}x
                 </span>
               </div>
 
-              <div className="text-xs tabular-nums shrink-0 ml-auto sm:ml-0 order-2 sm:order-3" style={{ color: "var(--fg-2)" }}>
+              <div className="hidden sm:block text-xs tabular-nums shrink-0" style={{ color: "var(--fg-2)" }}>
                 {voice.state.totalSentences > 0
                   ? `${voice.state.sentenceIndex + 1} / ${voice.state.totalSentences}`
                   : "0 / 0"}
               </div>
             </>
           )}
-          {voice.state.error && (
-            <p className="w-full text-xs" style={{ color: "var(--status-err)" }} role="alert">
-              {voice.state.error}
-            </p>
-          )}
         </div>
       </div>
-    </main>
+    </>
   );
 }

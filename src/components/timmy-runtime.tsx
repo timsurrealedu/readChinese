@@ -36,7 +36,9 @@ export const THEMES = [
 export function TimmyRuntime() {
   useEffect(() => {
     // @ts-expect-error IIFE runtime script initializes window.TimmyUI
-    void import("../styles/timmy-ui.js");
+    void import("../styles/timmy-ui.js").then(() => {
+      window.dispatchEvent(new Event("timmy-ui-ready"));
+    });
   }, []);
   return null;
 }
@@ -121,7 +123,9 @@ export function TimmyHeaderNav({ dueBadge }: { dueBadge: React.ReactNode }) {
         const isActive =
           href === "/"
             ? pathname === "/"
-            : pathname === href || pathname.startsWith(`${href}/`);
+            : pathname === href ||
+              pathname.startsWith(`${href}/`) ||
+              (href === "/library" && pathname.startsWith("/read/"));
         return (
           <Link
             key={href}
@@ -143,23 +147,30 @@ export function TimmyHeaderNav({ dueBadge }: { dueBadge: React.ReactNode }) {
 
 export function TimmyBottomNav({ dueBadge }: { dueBadge: React.ReactNode }) {
   const pathname = usePathname();
+  const isReaderRoute = pathname.startsWith("/read/");
 
   return (
     <nav
       aria-label="Mobile navigation"
       className="timmy-bottom-nav"
       data-timmy-dock="true"
+      data-nav-hidden={isReaderRoute ? "true" : undefined}
+      aria-hidden={isReaderRoute || undefined}
+      inert={isReaderRoute}
     >
       {NAV_ITEMS.map(({ href, label, hasDueBadge, Icon }) => {
         const isActive =
           href === "/"
             ? pathname === "/"
-            : pathname === href || pathname.startsWith(`${href}/`);
+            : pathname === href ||
+              pathname.startsWith(`${href}/`) ||
+              (href === "/library" && isReaderRoute);
         return (
           <Link
             key={href}
             href={href}
             data-no-nav="true"
+            tabIndex={isReaderRoute ? -1 : undefined}
             aria-current={isActive ? "page" : undefined}
             onClick={(e) => previewDockTo(e.currentTarget)}
             className={isActive ? "timmy-bottom-nav-item is-active" : "timmy-bottom-nav-item"}
