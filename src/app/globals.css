@@ -164,6 +164,34 @@ body {
     overflow: clip;
     scroll-snap-type: none;
   }
+
+  .timmy-dialog,
+  .timmy-dialog.timmy-frosted-glass,
+  .timmy-dialog.timmy-liquid-glass {
+    border-bottom: 0;
+  }
+
+  .timmy-dialog[open],
+  .timmy-dialog.timmy-frosted-glass[open],
+  .timmy-dialog.timmy-liquid-glass[open] {
+    transition:
+      opacity 200ms var(--ease-out-expo),
+      transform 280ms var(--ease-out-expo),
+      background-color var(--dur-calm) var(--ease-silk),
+      box-shadow var(--dur-calm) var(--ease-silk),
+      overlay 280ms allow-discrete,
+      display 280ms allow-discrete;
+  }
+
+  .timmy-dialog[open].is-closing,
+  .timmy-dialog.timmy-frosted-glass[open].is-closing,
+  .timmy-dialog.timmy-liquid-glass[open].is-closing {
+    transition:
+      opacity 170ms var(--ease-exit),
+      transform 200ms var(--ease-exit),
+      overlay 200ms allow-discrete,
+      display 200ms allow-discrete;
+  }
 }
 
 .app-navbar {
